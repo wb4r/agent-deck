@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -432,4 +433,40 @@ func BindMouseStatusRightDetach() error {
 // UnbindMouseStatusClicks removes mouse click bindings from the status bar.
 func UnbindMouseStatusClicks() {
 	_ = commandRun(tmuxExec(DefaultSocketName(), "unbind", "-n", "MouseDown1StatusRight"))
+}
+
+// safeBindWord matches values the session-cycle binding embeds in a tmux
+// command string without any quoting.
+var safeBindWord = regexp.MustCompile(`^[A-Za-z0-9/._-]+$`)
+
+// BindSessionCycleKeys binds Ctrl+Down and Ctrl+Up, inside agentdeck
+// sessions only, to `<exe> -p <profile> session cycle next|prev`, which
+// switches the client to the neighbouring session in dashboard order.
+// Outside agentdeck sessions the keys pass through unchanged.
+func BindSessionCycleKeys(exe, profile string) error {
+	if !safeBindWord.MatchString(exe) || !safeBindWord.MatchString(profile) {
+		return fmt.Errorf("session cycle keys: unsafe path or profile")
+	}
+	for key, dir := range map[string]string{"C-Down": "next", "C-Up": "prev"} {
+		run := fmt.Sprintf("run-shell -b '%s -p %s session cycle %s #{session_name} --client #{client_name}'", exe, profile, dir)
+		if err := runBoundedMutation(DefaultSocketName(), "bind-key", "-n", key,
+			"if-shell", "-F", ctrlQDetachIfShellFormat(), run, "send-keys "+key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SwitchClientTo moves one tmux client to target and records the ack
+// signal the dashboard reads, as the Ctrl+b N quick-switch keys do.
+func SwitchClientTo(client, target, sessionID string) error {
+	if path, err := GetAckSignalPath(); err == nil {
+		_ = os.MkdirAll(filepath.Dir(path), 0o700)
+		_ = os.WriteFile(path, []byte(sessionID+"\n"), 0o600)
+	}
+	args := []string{"switch-client", "-t", target}
+	if client != "" {
+		args = []string{"switch-client", "-c", client, "-t", target}
+	}
+	return runBoundedMutation(DefaultSocketName(), args...)
 }

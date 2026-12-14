@@ -87,6 +87,8 @@ func handleSession(profile string, args []string) {
 		handleSessionSetTransitionNotify(profile, args[1:])
 	case "set-title-lock":
 		handleSessionSetTitleLock(profile, args[1:])
+	case "cycle":
+		handleSessionCycle(profile, args[1:])
 	case "set":
 		handleSessionSet(profile, args[1:])
 	case "switch-account":
@@ -201,6 +203,7 @@ func printSessionHelp() {
 	fmt.Println("  update <id> --parent <pid>       Alias for set-parent <id> <pid>")
 	fmt.Println("  set-transition-notify <id> <on|off>  Enable/disable transition notifications")
 	fmt.Println("  set-title-lock <id> <on|off>         Lock/unlock title from Claude session-name sync (#697)")
+	fmt.Println("  cycle <next|prev> <tmux-session>     Switch to the neighbouring running session (Ctrl+Down/Up inside a session)")
 	fmt.Println()
 	fmt.Println("Global Options:")
 	fmt.Println("  -p, --profile <name>   Use specific profile")

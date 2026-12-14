@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -380,6 +381,11 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 	// Bind mouse click on status-right to detach (click the "ctrl+q/click detach" hint)
 	// This is unconditional — the status-right always shows the detach hint
 	_ = tmux.BindMouseStatusRightDetach()
+
+	// Ctrl+Down / Ctrl+Up inside a session jump to the neighbouring session.
+	if exe, err := os.Executable(); err == nil {
+		_ = tmux.BindSessionCycleKeys(exe, session.GetEffectiveProfile(h.profile))
+	}
 
 	h.liveSet = newPipeLiveSet(livePipeLRUCapacity)
 

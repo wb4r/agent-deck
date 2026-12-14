@@ -189,6 +189,7 @@ For task-oriented examples see the [CLI guide](../../skills/agent-deck/reference
   - [`session commands`](#agent-deck-session-commands)
   - [`session context`](#agent-deck-session-context)
   - [`session current`](#agent-deck-session-current)
+  - [`session cycle`](#agent-deck-session-cycle)
   - [`session focus`](#agent-deck-session-focus)
   - [`session fork`](#agent-deck-session-fork)
   - [`session handoff`](#agent-deck-session-handoff)
@@ -4030,6 +4031,7 @@ Commands:
   update <id> --parent <pid>       Alias for set-parent <id> <pid>
   set-transition-notify <id> <on|off>  Enable/disable transition notifications
   set-title-lock <id> <on|off>         Lock/unlock title from Claude session-name sync (#697)
+  cycle <next|prev> <tmux-session>     Switch to the neighbouring running session (Ctrl+Down/Up inside a session)
 
 Global Options:
   -p, --profile <name>   Use specific profile
@@ -4406,6 +4408,14 @@ Options:
   -q	Minimal output (short)
   -quiet
     	Minimal output
+```
+
+## agent-deck session cycle
+
+```text
+Usage: agent-deck session cycle <next|prev> <current-tmux-session> [--client <name>]
+
+Switch to the neighbouring running session in dashboard order (Ctrl+Down / Ctrl+Up inside a session).
 ```
 
 ## agent-deck session focus
