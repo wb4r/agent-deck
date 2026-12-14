@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/asheshgoplani/agent-deck/internal/session"
-	"github.com/charmbracelet/bubbles/textinput"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"path/filepath"
 	"testing"
@@ -36,18 +36,9 @@ func TestDeckCleanup(t *testing.T) {
 	}
 }
 
-func TestDeckCleanupPreviewAndModel(t *testing.T) {
+func TestDeckCleanupDirectAndModel(t *testing.T) {
 	h := &Home{groupTree: session.NewGroupTreeWithGroups(nil, []*session.GroupData{{Path: "one", Name: "One"}})}
 	h.deck.prefPath = filepath.Join(t.TempDir(), "prefs.json")
-	h.deck.busy = true
-	h.deck.history = []deckTurn{{Ask: "delete one"}}
-	if cmd := h.finishDeck(parseDeckAnswer(`{"action":"delete","groups":["one"]}`)); cmd == nil || h.deck.pending == nil {
-		t.Fatal("expected review")
-	}
-	h.deckKey(tea.KeyMsg{Type: tea.KeyEsc})
-	if h.deck.pending != nil || h.groupTree.Groups["one"] == nil {
-		t.Fatal("cancel failed")
-	}
 	h.deckKey(tea.KeyMsg{Type: tea.KeyCtrlP})
 	if !h.deck.prefs.Haiku {
 		t.Fatal("model switch failed")
@@ -61,14 +52,11 @@ func TestDeckCleanupConversation(t *testing.T) {
 	h := &Home{groupTree: session.NewGroupTreeWithGroups(nil, []*session.GroupData{{Path: "groupname", Name: "groupname"}, {Path: "Test-Project-B", Name: "Test Project B"}})}
 	h.deck.history = []deckTurn{{Ask: "dlete groupename (1) and hide test project b"}}
 	h.deck.busy = true
-	h.finishDeck(parseDeckAnswer(`{"actions":[{"action":"delete","groups":["groupname"]},{"action":"hide","groups":["Test-Project-B"]}]}`))
-	if h.deck.pending == nil || len(h.deck.pending.steps) != 2 || h.deckHidden("Test-Project-B") {
-		t.Fatal("expected joint review before any changes")
+	cmd := h.finishDeck(parseDeckAnswer(`{"reply":"Queued for review","actions":[{"action":"delete","groups":["groupname"]},{"action":"hide","groups":["Test-Project-B"]}]}`))
+	if cmd == nil || !h.deck.busy || h.deck.history[0].Reply != "" {
+		t.Fatal("expected direct dispatch without a review message")
 	}
-	h.deck.input = textinput.New()
-	h.deck.input.SetValue("no thanks")
-	h.deckKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if h.deck.pending != nil || h.deckHidden("Test-Project-B") {
-		t.Fatal("cancel")
+	if h.deckHidden("Test-Project-B") {
+		t.Fatal("visibility changed before cleanup completed")
 	}
 }

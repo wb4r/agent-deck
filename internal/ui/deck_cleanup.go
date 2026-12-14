@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
@@ -135,14 +134,6 @@ func deckPlanFor(tree *session.GroupTree, action string, paths []string) (deckPl
 	return p, nil
 }
 
-func (p deckPlan) preview() string {
-	effect := "Stop and archive sessions. Restore with ^ then Shift+U."
-	if p.Action == "delete" {
-		effect = "Stop sessions and remove their Deck entries and groups. Provider transcripts and project files stay."
-	}
-	return fmt.Sprintf("%s · %s\n%s\n%d sessions: %s", strings.ToUpper(p.Action), strings.Join(p.Paths, ", "), effect, len(p.IDs), strings.Join(p.Titles, ", "))
-}
-
 type deckBatch struct {
 	steps   []deckResult
 	cleanup []deckPlan
@@ -157,8 +148,7 @@ func (h *Home) handleDeckResult(r deckResult) (string, tea.Cmd) {
 		r.Actions = []deckResult{r}
 		r.Reply = ""
 	}
-	b := deckBatch{reply: r.Reply}
-	var preview []string
+	var b deckBatch
 	seen := map[string]bool{}
 	for _, a := range r.Actions {
 		a.Action = strings.ToLower(strings.TrimSpace(a.Action))
@@ -184,15 +174,11 @@ func (h *Home) handleDeckResult(r deckResult) (string, tea.Cmd) {
 					seen[path] = true
 				}
 				b.cleanup = append(b.cleanup, p)
-				preview = append(preview, p.preview())
-			} else {
-				preview = append(preview, a.Action+" "+strings.Join(p.Paths, ", "))
 			}
 		case "theme":
 			if deckTheme(a.Target) == "" {
 				return "Which theme would you like?", nil
 			}
-			preview = append(preview, "Switch to "+a.Target)
 		case "expand", "collapse", "except":
 			if h.groupTree == nil {
 				return "Groups are still loading.", nil
@@ -207,15 +193,14 @@ func (h *Home) handleDeckResult(r deckResult) (string, tea.Cmd) {
 			if _, err := deckFold(test, a.Action, a.Target); err != nil {
 				return err.Error(), nil
 			}
-			preview = append(preview, a.Action+" "+a.Target)
 		default:
 			return "I can't apply that operation yet.", nil
 		}
 		b.steps = append(b.steps, a)
 	}
 	if len(b.cleanup) > 0 {
-		h.deck.pending = &b
-		return strings.TrimSpace(b.reply + "\n" + strings.Join(preview, "\n") + "\nGo ahead?"), nil
+		return "", h.startDeckCleanup(b)
+
 	}
 	return h.applyDeckBatch(b)
 }
@@ -233,17 +218,9 @@ func (h *Home) applyDeckBatch(b deckBatch) (string, tea.Cmd) {
 	return strings.TrimSpace(strings.Join(lines, "\n")), tea.Batch(cmds...)
 }
 
-func (h *Home) deckConfirm() tea.Cmd {
+func (h *Home) startDeckCleanup(b deckBatch) tea.Cmd {
 	d := &h.deck
-	b := *d.pending
-	d.pending = nil
 	d.busy = true
-	for _, p := range b.cleanup {
-		updated, err := deckPlanFor(h.groupTree, p.Action, p.Paths)
-		if err != nil || !reflect.DeepEqual(updated, p) {
-			return h.finishDeck(deckResult{Reply: "The selection changed. Please review the groups again."})
-		}
-	}
 	profile := h.profile
 	d.generation++
 	return tea.Batch(deckTick(d.generation), func() tea.Msg {
