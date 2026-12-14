@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/asheshgoplani/agent-deck/internal/session"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"path/filepath"
 	"testing"
@@ -50,5 +51,24 @@ func TestDeckCleanupPreviewAndModel(t *testing.T) {
 	h.deckKey(tea.KeyMsg{Type: tea.KeyCtrlP})
 	if !h.deck.prefs.Haiku {
 		t.Fatal("model switch failed")
+	}
+}
+
+func TestDeckCleanupConversation(t *testing.T) {
+	if got := parseDeckAnswer("Hello! How can I help?").Reply; got != "Hello! How can I help?" {
+		t.Fatal(got)
+	}
+	h := &Home{groupTree: session.NewGroupTreeWithGroups(nil, []*session.GroupData{{Path: "groupname", Name: "groupname"}, {Path: "Test-Project-B", Name: "Test Project B"}})}
+	h.deck.history = []deckTurn{{Ask: "dlete groupename (1) and hide test project b"}}
+	h.deck.busy = true
+	h.finishDeck(parseDeckAnswer(`{"actions":[{"action":"delete","groups":["groupname"]},{"action":"hide","groups":["Test-Project-B"]}]}`))
+	if h.deck.pending == nil || len(h.deck.pending.steps) != 2 || h.deckHidden("Test-Project-B") {
+		t.Fatal("expected joint review before any changes")
+	}
+	h.deck.input = textinput.New()
+	h.deck.input.SetValue("no thanks")
+	h.deckKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if h.deck.pending != nil || h.deckHidden("Test-Project-B") {
+		t.Fatal("cancel")
 	}
 }

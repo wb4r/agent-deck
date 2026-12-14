@@ -142,23 +142,126 @@ func (p deckPlan) preview() string {
 	}
 	return fmt.Sprintf("%s · %s\n%s\n%d sessions: %s", strings.ToUpper(p.Action), strings.Join(p.Paths, ", "), effect, len(p.IDs), strings.Join(p.Titles, ", "))
 }
+
+type deckBatch struct {
+	steps   []deckResult
+	cleanup []deckPlan
+	reply   string
+}
+
+func (h *Home) handleDeckResult(r deckResult) (string, tea.Cmd) {
+	if len(r.Actions) == 0 {
+		if r.Action == "" || r.Action == "answer" {
+			return r.Reply, nil
+		}
+		r.Actions = []deckResult{r}
+		r.Reply = ""
+	}
+	b := deckBatch{reply: r.Reply}
+	var preview []string
+	seen := map[string]bool{}
+	for _, a := range r.Actions {
+		a.Action = strings.ToLower(strings.TrimSpace(a.Action))
+		switch a.Action {
+		case "answer":
+			b.reply = strings.TrimSpace(b.reply + " " + a.Reply)
+			continue
+		case "hide", "show", "archive", "delete":
+			if len(a.Groups) == 0 && a.Target != "" {
+				if err := json.Unmarshal([]byte(a.Target), &a.Groups); err != nil {
+					a.Groups = []string{a.Target}
+				}
+			}
+			p, err := deckPlanFor(h.groupTree, a.Action, a.Groups)
+			if err != nil {
+				return err.Error(), nil
+			}
+			if a.Action == "archive" || a.Action == "delete" {
+				for _, path := range p.Paths {
+					if seen[path] {
+						return "Which operation should I use for " + path + "?", nil
+					}
+					seen[path] = true
+				}
+				b.cleanup = append(b.cleanup, p)
+				preview = append(preview, p.preview())
+			} else {
+				preview = append(preview, a.Action+" "+strings.Join(p.Paths, ", "))
+			}
+		case "theme":
+			if deckTheme(a.Target) == "" {
+				return "Which theme would you like?", nil
+			}
+			preview = append(preview, "Switch to "+a.Target)
+		case "expand", "collapse", "except":
+			if h.groupTree == nil {
+				return "Groups are still loading.", nil
+			}
+			// Validate without changing the live tree.
+			test := session.NewGroupTreeWithGroups(nil, nil)
+			for _, g := range h.groupTree.GroupList {
+				copyGroup := &session.Group{Name: g.Name, Path: g.Path}
+				test.Groups[g.Path] = copyGroup
+				test.GroupList = append(test.GroupList, copyGroup)
+			}
+			if _, err := deckFold(test, a.Action, a.Target); err != nil {
+				return err.Error(), nil
+			}
+			preview = append(preview, a.Action+" "+a.Target)
+		default:
+			return "I can't apply that operation yet.", nil
+		}
+		b.steps = append(b.steps, a)
+	}
+	if len(b.cleanup) > 0 {
+		h.deck.pending = &b
+		return strings.TrimSpace(b.reply + "\n" + strings.Join(preview, "\n") + "\nGo ahead?"), nil
+	}
+	return h.applyDeckBatch(b)
+}
+func (h *Home) applyDeckBatch(b deckBatch) (string, tea.Cmd) {
+	lines := []string{b.reply}
+	var cmds []tea.Cmd
+	for _, step := range b.steps {
+		if step.Action == "delete" || step.Action == "archive" {
+			continue
+		}
+		line, cmd := h.applyDeckStep(step)
+		lines = append(lines, line)
+		cmds = append(cmds, cmd)
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n")), tea.Batch(cmds...)
+}
+
 func (h *Home) deckConfirm() tea.Cmd {
 	d := &h.deck
-	p := *d.pending
+	b := *d.pending
 	d.pending = nil
 	d.busy = true
-	updated, err := deckPlanFor(h.groupTree, p.Action, p.Paths)
-	if err != nil || !reflect.DeepEqual(updated, p) {
-		return h.finishDeck(deckResult{Reply: "Selection changed. Ask again to review the current list."})
+	for _, p := range b.cleanup {
+		updated, err := deckPlanFor(h.groupTree, p.Action, p.Paths)
+		if err != nil || !reflect.DeepEqual(updated, p) {
+			return h.finishDeck(deckResult{Reply: "The selection changed. Please review the groups again."})
+		}
 	}
 	profile := h.profile
 	d.generation++
-	return tea.Batch(deckTick(d.generation), func() tea.Msg { return deckCleanupDone{plan: p, err: runDeckCleanup(profile, p)} })
+	return tea.Batch(deckTick(d.generation), func() tea.Msg {
+		m := deckCleanupDone{batch: b}
+		for _, p := range b.cleanup {
+			if m.err = runDeckCleanup(profile, p); m.err != nil {
+				break
+			}
+			m.done++
+		}
+		return m
+	})
 }
 
 type deckCleanupDone struct {
-	plan deckPlan
-	err  error
+	batch deckBatch
+	done  int
+	err   error
 }
 
 // Run the existing CLI one operation at a time. Never forward model text
@@ -193,16 +296,22 @@ func runDeckCleanup(profile string, p deckPlan) error {
 	}
 	return nil
 }
+
 func (h *Home) deckCleaned(m deckCleanupDone) tea.Cmd {
-	p := m.plan
-	reply := fmt.Sprintf("Archived %d sessions. Press ^ to view them.", len(p.IDs))
-	if m.err != nil {
-		reply = m.err.Error()
-	} else {
+	b := m.batch
+	for _, p := range b.cleanup[:m.done] {
+		verb := "Archived"
 		if p.Action == "delete" {
-			reply = fmt.Sprintf("Removed %d sessions and %d groups from Deck.", len(p.IDs), len(p.Paths))
+			verb = "Deleted"
 		}
+		b.reply += "\n" + verb + " " + strings.Join(p.Paths, ", ") + "."
 		h.deckHide(p.Paths, p.Action == "archive")
 	}
-	return tea.Batch(h.finishDeck(deckResult{Reply: reply}), h.startWatcherReload())
+	var cmd tea.Cmd
+	if m.err != nil {
+		b.reply += "\n" + m.err.Error()
+	} else {
+		b.reply, cmd = h.applyDeckBatch(b)
+	}
+	return tea.Batch(cmd, h.finishDeck(deckResult{Reply: strings.TrimSpace(b.reply)}), h.startWatcherReload())
 }
