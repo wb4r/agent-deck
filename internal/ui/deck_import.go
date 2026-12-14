@@ -87,7 +87,7 @@ func (m deckChatMatch) newFork(group string) (*session.Instance, error) {
 	if err != nil {
 		return nil, err
 	}
-	fork.TitleLocked = true
+	// Leave the title unlocked so a /rename inside the chat shows in Deck.
 	return fork, nil
 }
 

@@ -46,7 +46,7 @@ func TestDeckImportNativeCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(fork.Command, "--fork-session") || !strings.Contains(fork.Command, "--resume "+id) || fork.ClaudeSessionID == id || fork.ProjectPath != project || !fork.TitleLocked {
+	if !strings.Contains(fork.Command, "--fork-session") || !strings.Contains(fork.Command, "--resume "+id) || fork.ClaudeSessionID == id || fork.ProjectPath != project || fork.TitleLocked {
 		t.Fatal("did not create independent Claude fork")
 	}
 	if got, _ := os.ReadFile(file); string(got) != data {
