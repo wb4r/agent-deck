@@ -321,7 +321,10 @@ func (h *Home) applyDeckBatch(b deckBatch) (string, tea.Cmd) {
 	var cmds []tea.Cmd
 	for _, step := range b.steps {
 		line, cmd := h.applyDeckStep(step)
-		lines = append(lines, line)
+		// The model already said what it did; only report a failure.
+		if b.reply == "" || strings.HasPrefix(line, "I couldn't") || strings.Contains(line, "not found") || strings.HasPrefix(line, "choose") || strings.HasPrefix(line, "more than one") {
+			lines = append(lines, line)
+		}
 		cmds = append(cmds, cmd)
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n")), tea.Batch(cmds...)

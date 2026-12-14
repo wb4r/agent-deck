@@ -16,6 +16,7 @@ For task-oriented examples see the [CLI guide](../../skills/agent-deck/reference
 - [`agents`](#agent-deck-agents)
 - [`ask`](#agent-deck-ask)
 - [`browser`](#agent-deck-browser)
+- [`chats`](#agent-deck-chats)
 - [`codex-hooks`](#agent-deck-codex-hooks)
 - [`completion`](#agent-deck-completion)
 - [`conductor`](#agent-deck-conductor)
@@ -68,6 +69,7 @@ For task-oriented examples see the [CLI guide](../../skills/agent-deck/reference
   - [`group delete`](#agent-deck-group-delete)
   - [`group list`](#agent-deck-group-list)
   - [`group move`](#agent-deck-group-move)
+  - [`group rename`](#agent-deck-group-rename)
   - [`group reorder`](#agent-deck-group-reorder)
   - [`group show`](#agent-deck-group-show)
   - [`group update`](#agent-deck-group-update)
@@ -350,6 +352,7 @@ Commands:
   deepseek         Inspect the DeepSeek Harness (dsh) integration
   kimi-hooks       Manage Kimi Code hook integration
   group            Manage groups
+  chats            Claude chats outside Deck: open, saved, import
   worktree, wt     Manage git worktrees
   usage            Show remaining provider subscription quota
   recall           Search every Claude conversation on this machine (docs/recall.md)
@@ -835,6 +838,21 @@ Off until two opt-ins are on (neither is a security boundary):
 Exit codes: 0 ok, 1 error, 2 browser.enabled off (JSON code BROWSER_DISABLED),
 3 not_connected (no answer in time), 4 owner_driving.
 Details: docs/macapp-browser.md
+```
+
+## agent-deck chats
+
+```text
+Usage: agent-deck chats <command> [options]
+
+Claude chats that live outside Agent Deck.
+
+Commands:
+  open                      Chats running in a terminal window outside Deck
+  saved [--offset N]        Saved chats not open anywhere, newest first (the claude --resume history)
+  import <conversation-id>  Open an independent copy in the Imported group; the original is untouched
+
+Every command accepts --json.
 ```
 
 ## agent-deck codex-hooks
@@ -1772,6 +1790,7 @@ Commands:
   move <id> <group> Move session to a different group
   change <group> [<dest>] Reparent a group (empty dest = move to root)
   reorder <name>    Reorder a group (--up, --down, --position N)
+  rename <group> <new name>  Rename a group (its path follows the name)
 
 Examples:
   agent-deck group list
@@ -1909,6 +1928,14 @@ Examples:
   agent-deck group move my-project ""              # Move to root
   agent-deck group move my-project root            # Move to root
   agent-deck group move work/api --to-profile march
+```
+
+## agent-deck group rename
+
+```text
+Usage: agent-deck group rename <group> <new name>
+
+Rename a group. Its path follows the new name; sessions and subgroups move with it.
 ```
 
 ## agent-deck group reorder

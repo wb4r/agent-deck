@@ -37,6 +37,8 @@ func groupVerbCanonical(verb string) (canonical string, ok bool) {
 		return "change", true
 	case "reorder", "sort":
 		return "reorder", true
+	case "rename":
+		return "rename", true
 	case "help", "--help", "-h":
 		return "help", true
 	}
@@ -84,6 +86,8 @@ func handleGroup(profile string, args []string) {
 		handleGroupChange(profile, args[1:])
 	case "reorder":
 		handleGroupReorder(profile, args[1:])
+	case "rename":
+		handleGroupRename(profile, args[1:])
 	case "help":
 		printGroupHelp()
 	}
@@ -102,6 +106,7 @@ func printGroupHelp() {
 	fmt.Println("  move <id> <group> Move session to a different group")
 	fmt.Println("  change <group> [<dest>] Reparent a group (empty dest = move to root)")
 	fmt.Println("  reorder <name>    Reorder a group (--up, --down, --position N)")
+	fmt.Println("  rename <group> <new name>  Rename a group (its path follows the name)")
 	fmt.Println()
 	fmt.Println("Examples:")
 	fmt.Println("  agent-deck group list")
@@ -1522,4 +1527,55 @@ func handleGroupMoveToProfile(sourceProfile, targetProfile, groupPath string, fo
 			"groups_created": result.CreatedGroups,
 		},
 	)
+}
+
+// handleGroupRename renames a group the way the TUI's rename dialog does.
+func handleGroupRename(profile string, args []string) {
+	fs := flag.NewFlagSet("group rename", flag.ExitOnError)
+	jsonOutput := fs.Bool("json", false, "Output as JSON")
+	fs.Usage = func() {
+		fmt.Println("Usage: agent-deck group rename <group> <new name>")
+		fmt.Println()
+		fmt.Println("Rename a group. Its path follows the new name; sessions and subgroups move with it.")
+	}
+	if err := parseCLIFlags(fs, normalizeArgs(fs, args)); err != nil {
+		exitCLI(1)
+	}
+	out := NewCLIOutput(*jsonOutput, false)
+	if fs.NArg() != 2 || strings.TrimSpace(fs.Arg(1)) == "" {
+		fs.Usage()
+		exitCLI(1)
+	}
+	storage, err := session.NewStorageWithProfile(profile)
+	if err != nil {
+		out.Error(fmt.Sprintf("failed to initialize storage: %v", err), ErrCodeNotFound)
+		exitCLI(1)
+	}
+	instances, groups, err := storage.LoadWithGroups()
+	if err != nil {
+		out.Error(fmt.Sprintf("failed to load sessions: %v", err), ErrCodeNotFound)
+		exitCLI(1)
+	}
+	tree := session.NewGroupTreeWithGroups(instances, groups)
+	path := fs.Arg(0)
+	if tree.Groups[path] == nil {
+		for p, g := range tree.Groups {
+			if strings.EqualFold(g.Name, path) || strings.EqualFold(p, path) {
+				path = p
+				break
+			}
+		}
+	}
+	if path == session.DefaultGroupPath && tree.Groups[path] != nil {
+		// The default group keeps its path; only its shown name changes.
+		tree.Groups[path].Name = strings.TrimSpace(fs.Arg(1))
+	} else if err := tree.RenameGroup(path, fs.Arg(1)); err != nil {
+		out.Error(fmt.Sprintf("renaming group %s: %v", fs.Arg(0), err), ErrCodeNotFound)
+		exitCLI(1)
+	}
+	if err := storage.SaveWithGroups(tree.GetAllInstances(), tree); err != nil {
+		out.Error(fmt.Sprintf("failed to save: %v", err), ErrCodeNotFound)
+		exitCLI(1)
+	}
+	out.Success(fmt.Sprintf("Renamed group %s to %s", fs.Arg(0), fs.Arg(1)), map[string]interface{}{"success": true, "name": fs.Arg(1)})
 }
