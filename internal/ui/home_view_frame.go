@@ -1143,6 +1143,12 @@ func (h *Home) renderPanelTitle(title string, width int) string {
 
 	if title == h.sidebarTitle() {
 		label := "✦ Deck Assistant  [\\]"
+		if n := len(h.deck.prefs.Hidden); n > 0 {
+			label = fmt.Sprintf("✦ Deck [\\]  %d hidden · Alt+I", n)
+			if h.deck.reveal {
+				label = "✦ Deck [\\]  showing all · Alt+I"
+			}
+		}
 		if h.deck.busy {
 			label = "✦ Deck · thinking…"
 		} else if h.deck.unread {

@@ -619,6 +619,7 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 		markNavHintShown()
 	}
 
+	h.loadDeckPrefs()
 	return h
 }
 

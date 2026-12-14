@@ -509,6 +509,7 @@ func (h *Home) rebuildFlatItemsAt(now time.Time) {
 		allItems = flatSidebarItemsFromTree(h.groupTree)
 	}
 
+	allItems = h.deckVisible(allItems)
 	// Partition archived vs active before status filters. Group membership is
 	// resolved from the full group tree — not the flattened view — so
 	// collapsed groups still show their headers when they contain matches.

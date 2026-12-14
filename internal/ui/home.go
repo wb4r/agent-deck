@@ -2348,6 +2348,8 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case deckCleanupDone:
+		return h, h.deckCleaned(msg)
 	case deckResult:
 		return h, h.finishDeck(msg)
 	case quitMsg:
@@ -6611,6 +6613,23 @@ func (h *Home) handleMainKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return h, nil
 
+	case "alt+h":
+		if h.cursor >= 0 && h.cursor < len(h.flatItems) && h.flatItems[h.cursor].Type == session.ItemTypeGroup {
+			path := h.flatItems[h.cursor].Path
+			hide := !h.deck.prefs.Hidden[path]
+			h.deckHide([]string{path}, hide)
+			if hide {
+				h.setNotice("Group hidden · Alt+I to reveal")
+			} else {
+				h.setNotice("Group restored")
+			}
+		} else {
+			h.setNotice("Select a local group header to hide or restore it")
+		}
+		return h, nil
+	case "alt+i":
+		h.deckToggleHidden()
+		return h, nil
 	case "\\":
 		h.showDeck(false)
 		return h, nil

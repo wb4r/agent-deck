@@ -180,8 +180,9 @@ Press **\** on the dashboard for quick chat, or click **Deck Assistant** above t
 - **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
 - **↑/↓** recalls prompts. **PgUp/PgDn** scrolls. A reply received while the panel is closed marks the sidebar entry.
 - Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.
-- Only local group folding and theme changes are supported as actions. They apply immediately. The assistant cannot archive sessions, send keystrokes or execute arbitrary commands through the dashboard.
-- Each submission sends local group names, session titles, tools, statuses, the current theme and up to six recent exchanges including the current request through OpenCode to Z.AI GLM-5.3. Terminal contents are excluded. The dashboard keeps up to 40 exchanges in a private per-profile JSON file in its data directory. OpenCode may keep its own run history.
+- **Alt+H** on a dashboard group hides or restores it without stopping sessions. **Alt+I** reveals or conceals hidden groups. The assistant also understands “hide Design” and “show Design”.
+- Ask to archive or delete specific local groups. Review the group and session list, then press **Ctrl+Y** to confirm or **Esc** to cancel. Archive stops sessions and hides groups. **^** opens archived sessions and **Shift+U** restores a session. Reveal its group with **Alt+I**. Delete stops sessions and removes their Deck entries and groups. Provider transcripts and project files remain. Work proceeds one session at a time and can stop partway if an operation fails.
+- **Ctrl+P** in chat switches between GLM 5.3 via OpenCode and Haiku 5.5 via Claude Code. The selection persists. Each submission sends local group names, visibility, session titles, tools, statuses, the current theme and up to six recent exchanges including the current request to the selected provider. Switching models shares recent context with that provider. Terminal contents are excluded. The dashboard keeps up to 40 exchanges in a private per-profile JSON file in its data directory. OpenCode may keep its own run history.
 
 ### Search & Filter
 

@@ -465,6 +465,8 @@ func (h *HelpOverlay) allKeySections() []helpSection {
 			title: "SEARCH & FILTER",
 			items: [][2]string{
 				{searchKey, "Open search"},
+				{"Alt+H", "Hide or restore selected group (keeps sessions running)"},
+				{"Alt+I", "Reveal or conceal hidden groups"},
 				{"\\", "Deck Assistant (Alt+Enter expands, Esc returns)"},
 				{"0", "Clear status filter (show all)"},
 				{"!", "Filter running"},
