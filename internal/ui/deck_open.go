@@ -105,32 +105,55 @@ func openClaudeChats(roots []reader.Root, seen map[string]bool) []deckChatMatch 
 	return matches
 }
 
+func listDeckClaude(storage *session.Storage) tea.Cmd {
+	return func() tea.Msg {
+		if storage == nil {
+			return deckResult{Reply: "I couldn’t read the Deck session list."}
+		}
+		rows, _, err := storage.LoadLite()
+		if err != nil {
+			return deckResult{Reply: "I couldn’t read the Deck session list."}
+		}
+		seen := map[string]bool{}
+		for _, r := range rows {
+			seen[r.ClaudeSessionID] = true
+		}
+		chats := openClaudeChats(session.RecallRoots(), seen)
+		var b strings.Builder
+		fmt.Fprintf(&b, "Open Claude chats outside Deck (%d)", len(chats))
+		for i, m := range chats {
+			fmt.Fprintf(&b, "\n%d. %s", i+1, m.title)
+		}
+		if len(chats) > 0 {
+			b.WriteString("\nSay “import 1” or use several numbers. Originals stay open.")
+		}
+		return deckResult{Reply: b.String(), openChats: chats, listed: true}
+	}
+}
+
+func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd) tea.Msg {
+	if r.Action == "list_open_claude" || len(r.Actions) == 1 && r.Actions[0].Action == "list_open_claude" {
+		return lookup()
+	}
+	if imageOnly {
+		// Some vision providers echo the question instead of emitting the lookup.
+		for _, line := range strings.Split(r.Reply, "\n") {
+			question, _, _ := strings.Cut(line, "?")
+			if wantsOpenClaude(question) {
+				return lookup()
+			}
+		}
+		if len(r.Actions) > 0 || r.Action != "" && r.Action != "answer" {
+			return deckResult{Reply: "Type the change you want me to make."}
+		}
+	}
+	return r
+}
+
 func (h *Home) deckDiscovery(q string) tea.Cmd {
 	storage := h.storage
 	if wantsOpenClaude(q) {
-		return func() tea.Msg {
-			if storage == nil {
-				return deckResult{Reply: "I couldn’t read the Deck session list."}
-			}
-			rows, _, err := storage.LoadLite()
-			if err != nil {
-				return deckResult{Reply: "I couldn’t read the Deck session list."}
-			}
-			seen := map[string]bool{}
-			for _, r := range rows {
-				seen[r.ClaudeSessionID] = true
-			}
-			chats := openClaudeChats(session.RecallRoots(), seen)
-			var b strings.Builder
-			fmt.Fprintf(&b, "Open Claude chats outside Deck (%d)", len(chats))
-			for i, m := range chats {
-				fmt.Fprintf(&b, "\n%d. %s", i+1, m.title)
-			}
-			if len(chats) > 0 {
-				b.WriteString("\nSay “import 1” or use several numbers. Originals stay open.")
-			}
-			return deckResult{Reply: b.String(), openChats: chats, listed: true}
-		}
+		return listDeckClaude(storage)
 	}
 	parts := numberedImport.FindStringSubmatch(q)
 	if parts == nil || len(h.deck.openChats) == 0 {

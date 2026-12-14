@@ -2348,6 +2348,14 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case deckCopied:
+		if h.deck.selection.active {
+			h.deck.selection.note = "Copied · click to clear selection"
+			if msg.err != nil {
+				h.deck.selection.note = "Copy failed · Ctrl+C to retry"
+			}
+		}
+		return h, nil
 	case deckPaste:
 		return h, h.deck.paste(msg)
 	case deckPulse:
@@ -2440,7 +2448,10 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 				h.deck.scroll = min(h.deck.maxScroll, h.deck.scroll+3)
 			case tea.MouseButtonWheelDown:
 				h.deck.scroll = max(0, h.deck.scroll-3)
+			default:
+				return h, h.deck.selection.mouse(msg)
 			}
+			h.deck.selection.reset()
 			return h, nil
 		}
 		// The ask modal owns the screen: no click may attach a session or
