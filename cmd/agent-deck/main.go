@@ -711,6 +711,9 @@ func main() {
 		case "chats":
 			handleChats(profile, args[1:])
 			return
+		case "deck-notes":
+			handleDeckNotes(profile, args[1:])
+			return
 		case "try":
 			handleTry(profile, args[1:])
 			return
@@ -1981,7 +1984,7 @@ var commandRegistry = map[string]bool{
 	"add": true, "accounts": true, "harness": true, "limits": true, "doctor": true, "perf": true, "health": true, "list": true, "ls": true, "remove": true, "rm": true,
 	"rename": true, "mv": true, "status": true, "profile": true, "update": true,
 	"session": true, "fleet": true, "mcp": true, "plugin": true, "skill": true, "secret": true, "secrets": true, "mcp-proxy": true,
-	"group": true, "chats": true, "try": true, "launch": true, "conductor": true,
+	"group": true, "chats": true, "deck-notes": true, "try": true, "launch": true, "conductor": true,
 	"agents": true, "agent": true,
 	"telegram-doctor": true, "watcher": true, "openclaw": true, "oc": true,
 	"remote": true, "remote-agent": true, "provider": true, "system": true, "worktree": true, "wt": true, "costs": true, "stats": true, "discover": true, "open": true, "switch": true, "todo": true, "ask": true, "browser": true, "file": true, "events": true, "triggers": true, "orders": true, "trace": true, "daemon": true, "usage": true, "web": true, "config": true, "recall": true, "connect": true, "voice": true, "needs-me": true,
@@ -5279,6 +5282,7 @@ func printHelp() {
 	fmt.Println("  kimi-hooks       Manage Kimi Code hook integration")
 	fmt.Println("  group            Manage groups")
 	fmt.Println("  chats            Claude chats outside Deck: open, saved, import")
+	fmt.Println("  deck-notes       Preferences Decker remembers: list, add, remove")
 	fmt.Println("  worktree, wt     Manage git worktrees")
 	fmt.Println("  usage            Show remaining provider subscription quota")
 	fmt.Println("  recall           Search every Claude conversation on this machine (docs/recall.md)")

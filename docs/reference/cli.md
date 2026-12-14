@@ -46,6 +46,7 @@ For task-oriented examples see the [CLI guide](../../skills/agent-deck/reference
 - [`daemon`](#agent-deck-daemon)
   - [`daemon status`](#agent-deck-daemon-status)
 - [`debug-dump`](#agent-deck-debug-dump)
+- [`deck-notes`](#agent-deck-deck-notes)
 - [`deepseek`](#agent-deck-deepseek)
 - [`discover`](#agent-deck-discover)
 - [`doctor`](#agent-deck-doctor)
@@ -354,6 +355,7 @@ Commands:
   kimi-hooks       Manage Kimi Code hook integration
   group            Manage groups
   chats            Claude chats outside Deck: open, saved, import
+  deck-notes       Preferences Decker remembers: list, add, remove
   worktree, wt     Manage git worktrees
   usage            Show remaining provider subscription quota
   recall           Search every Claude conversation on this machine (docs/recall.md)
@@ -1369,6 +1371,18 @@ Commands:
 
 ```text
 Usage: agent-deck debug-dump
+```
+
+## agent-deck deck-notes
+
+```text
+Usage: agent-deck deck-notes <list|add|remove> [text|number]
+
+Lasting preferences Decker (the dashboard assistant) follows, e.g. where temporary chats go.
+
+  list               Show the notes
+  add <text>         Save a note
+  remove <number>    Delete a note
 ```
 
 ## agent-deck deepseek
