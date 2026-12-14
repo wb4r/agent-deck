@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/asheshgoplani/agent-deck/internal/recall/reader"
 	"github.com/asheshgoplani/agent-deck/internal/session"
@@ -132,9 +134,14 @@ func listDeckClaude(storage *session.Storage) tea.Cmd {
 	}
 }
 
-func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd, importer func([]int) deckResult) tea.Msg {
+func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd, importer func([]int) deckResult, recent ...tea.Cmd) tea.Msg {
 	if r.Action == "list_open_claude" || len(r.Actions) == 1 && r.Actions[0].Action == "list_open_claude" {
 		return lookup()
+	}
+	for _, a := range append([]deckResult{r}, r.Actions...) {
+		if a.Action == "list_recent_claude" && len(recent) > 0 {
+			return recent[0]()
+		}
 	}
 	if imageOnly {
 		// Some vision providers echo the question instead of emitting the lookup.
@@ -157,7 +164,7 @@ func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd, importer func
 		switch a.Action {
 		case "import":
 			kept = append(kept, deckResult{Action: "answer", Reply: importer(a.Numbers).Reply})
-		case "list_open_claude":
+		case "list_open_claude", "list_recent_claude":
 			kept = append(kept, deckResult{Action: "answer", Reply: "Ask “which Claude chats are open?” to see the list."})
 		default:
 			kept = append(kept, a)
@@ -224,4 +231,104 @@ func (h *Home) deckDiscovery(q string) tea.Cmd {
 	}
 	importer := h.deckImporter()
 	return func() tea.Msg { return importer(numbers) }
+}
+
+// recentClaudeChats lists the newest saved Claude conversations, as
+// claude --resume would, leaving out those already in Deck.
+func recentClaudeChats(ctx context.Context, roots []reader.Root, seen map[string]bool, limit int) ([]deckChatMatch, []time.Duration) {
+	type candidate struct {
+		root reader.Root
+		ref  reader.SourceRef
+	}
+	var all []candidate
+	cfg, _ := session.LoadUserConfig()
+	for _, root := range roots {
+		if root.Harness != reader.HarnessClaude {
+			continue
+		}
+		root.Confine = root.Dir
+		_ = reader.Claude{}.Discover(ctx, []reader.Root{root}, func(ref reader.SourceRef) error {
+			if !ref.IsSidechain && ref.Size > 0 && !seen[ref.NativeID] && session.IsBareClaudeSessionUUID(ref.NativeID) {
+				all = append(all, candidate{root, ref})
+			}
+			return ctx.Err()
+		})
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].ref.MtimeNS > all[j].ref.MtimeNS })
+	var out []deckChatMatch
+	var ages []time.Duration
+	for _, c := range all {
+		if len(out) >= limit || ctx.Err() != nil {
+			break
+		}
+		meta := &deckImportMetadata{}
+		rd := reader.Claude{}
+		_, _ = rd.Ingest(ctx, c.ref, 0, meta, reader.NewRecordBudget(time.Second, 256<<10))
+		if c.ref.Size > 256<<10 {
+			_, _ = rd.Ingest(ctx, c.ref, c.ref.Size-(256<<10), meta, reader.NewRecordBudget(time.Second, 256<<10))
+		}
+		if !filepath.IsAbs(meta.cwd) {
+			continue
+		}
+		title := strings.Join(strings.Fields(termtext.Clean(meta.title)), " ")
+		if title == "" {
+			title = filepath.Base(meta.cwd) + " · " + c.ref.NativeID[:8]
+		}
+		account := c.root.Profile
+		if cfg == nil || cfg.GetProfileClaudeConfigDir(account) == "" {
+			account = ""
+		}
+		out = append(out, deckChatMatch{title, reader.HarnessClaude, meta.cwd, c.ref.NativeID, c.root.Dir, account})
+		ages = append(ages, time.Since(time.Unix(0, c.ref.MtimeNS)))
+	}
+	return out, ages
+}
+
+func deckAge(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+}
+
+func listDeckRecent(storage *session.Storage) tea.Cmd {
+	return func() tea.Msg {
+		seen := map[string]bool{}
+		if storage != nil {
+			if rows, _, err := storage.LoadLite(); err == nil {
+				for _, r := range rows {
+					seen[r.ClaudeSessionID] = true
+				}
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		roots := session.RecallRoots()
+		open := map[string]bool{}
+		for _, m := range openClaudeChats(roots, map[string]bool{}) {
+			open[m.id] = true
+		}
+		chats, ages := recentClaudeChats(ctx, roots, seen, 15)
+		home, _ := os.UserHomeDir()
+		var b strings.Builder
+		fmt.Fprintf(&b, "Recent saved Claude chats, newest first (%d)", len(chats))
+		for i, m := range chats {
+			fmt.Fprintf(&b, "\n%d. %s  ·  %s", i+1, m.title, deckAge(ages[i]))
+			if m.cwd != home {
+				b.WriteString("  ·  " + filepath.Base(m.cwd))
+			}
+			if open[m.id] {
+				b.WriteString("  ·  open")
+			}
+		}
+		if len(chats) > 0 {
+			b.WriteString("\nSay “import 3” or several numbers. Each opens as a copy in Imported.")
+		}
+		return deckResult{Reply: b.String(), openChats: chats, listed: true}
+	}
 }

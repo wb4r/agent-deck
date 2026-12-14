@@ -96,3 +96,11 @@ func TestDeckPromptCreatesStartableSessions(t *testing.T) {
 		t.Fatalf("model runs in %s, not the home folder", deckHome())
 	}
 }
+
+func TestDeckRecentListRouted(t *testing.T) {
+	recent := func() tea.Msg { return deckResult{listed: true, Reply: "Recent saved Claude chats"} }
+	r := routeDeckAnswer(parseDeckAnswer(`{"action":"list_recent_claude"}`), false, nil, nil, recent).(deckResult)
+	if !r.listed {
+		t.Fatalf("recent list not shown: %+v", r)
+	}
+}
