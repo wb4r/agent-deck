@@ -358,6 +358,10 @@ You manage Agent Deck with the Bash tool, which runs only the agent-deck CLI. It
 
 For example, "move X into a new RESEARCH group" means: agent-deck group create RESEARCH, then agent-deck group move <id of X> <path of RESEARCH>.
 
+Run one plain agent-deck command per Bash call. Loops, variables, $(...), env prefixes and pipes into other programs are blocked, so make separate calls instead. Nothing needs the user's approval: never ask for it. If a call is blocked, redo it as plain separate agent-deck commands.
+
+Deleting a group means removing its sessions too: agent-deck session remove <id> --force for each, then agent-deck group delete <path>. "group delete --force" only moves the sessions to My Sessions, so use it only when the user wants to keep them.
+
 After acting, reply in one or two short plain lines saying what changed. If a command failed, say so plainly. Ask a question only when the target is genuinely ambiguous.
 
 Some things are dashboard view settings, not CLI commands. For those, end your reply with ONLY this JSON (no other text): {"actions":[...]} where each action is one of:
@@ -414,24 +418,21 @@ func askDeck(prompt string, haiku bool, images []deckImage, profile string, tool
 			args = append(args, "--tools", "")
 		}
 		input := prompt
+		args = append(args, "--output-format", "stream-json", "--verbose")
 		if len(images) > 0 {
-			args = append(args, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+			args = append(args, "--input-format", "stream-json")
 			input = string(claudeDeckInput(prompt, images))
-		} else {
-			args = append(args, "--output-format", "text")
 		}
 		cmd := exec.CommandContext(ctx, "claude", args...)
 		cmd.Dir = dir
 		cmd.Env = deckCLIEnv(profile)
 		cmd.Stdin = strings.NewReader(input)
 		out, err := cmd.Output()
+		saveDeckTrace(profile, out)
 		if err != nil {
 			return deckResult{Reply: "Claude Code could not run Haiku 5.5. Check model access or press Ctrl+P for GLM."}
 		}
-		if len(images) > 0 {
-			return deckClaudeResult(out)
-		}
-		return parseDeckAnswer(string(out))
+		return deckClaudeResult(out)
 	}
 	bin, err := exec.LookPath("opencode")
 	if err != nil {

@@ -7,6 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/asheshgoplani/agent-deck/internal/agentpaths"
+	"github.com/asheshgoplani/agent-deck/internal/atomicfile"
 
 	"github.com/asheshgoplani/agent-deck/internal/session"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -98,7 +102,47 @@ func deckClaudeResult(data []byte) deckResult {
 			return parseDeckAnswer(ev.Result)
 		}
 	}
-	return deckResult{Reply: "Claude couldn’t process that image."}
+	return deckResult{Reply: "Claude didn’t return an answer. Please try again."}
+}
+
+// saveDeckTrace keeps the commands, results and permission denials of the
+// last Haiku turn, so a refusal can be explained afterwards.
+func saveDeckTrace(profile string, data []byte) {
+	root, err := agentpaths.DataDir()
+	if err != nil || profile == "" {
+		return
+	}
+	var lines []string
+	for _, line := range strings.Split(string(data), "\n") {
+		var ev struct {
+			Type    string
+			Message struct {
+				Content []struct {
+					Type    string
+					Input   struct{ Command string }
+					Content json.RawMessage
+				}
+			}
+			Result            string
+			PermissionDenials json.RawMessage `json:"permission_denials"`
+		}
+		if json.Unmarshal([]byte(line), &ev) != nil {
+			continue
+		}
+		for _, c := range ev.Message.Content {
+			switch c.Type {
+			case "tool_use":
+				lines = append(lines, "$ "+c.Input.Command)
+			case "tool_result":
+				lines = append(lines, truncateDisplay(strings.ReplaceAll(string(c.Content), "\\n", " "), 400, "…"))
+			}
+		}
+		if ev.Type == "result" {
+			lines = append(lines, "denials: "+string(ev.PermissionDenials), "reply: "+ev.Result)
+		}
+	}
+	path := filepath.Join(root, "deck-trace-"+filepath.Base(profile)+".log")
+	_ = atomicfile.ReplacePrivate(path, []byte(time.Now().Format(time.RFC3339)+"\n"+strings.Join(lines, "\n")+"\n"))
 }
 
 func deckFiles(dir string, images []deckImage) ([]string, error) {
