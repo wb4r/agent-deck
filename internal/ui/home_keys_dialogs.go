@@ -218,7 +218,7 @@ func (h *Home) handleNewDialogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		var toolOptionsJSON json.RawMessage
 		var claudeExtraArgs []string
 		var claudeStartQuery string
-		var claudeAccount string
+		var selectedAccount string
 		if command == "claude" && claudeOpts != nil {
 			toolOptionsJSON, _ = session.MarshalToolOptions(claudeOpts)
 			claudeExtraArgs = h.newDialog.GetClaudeExtraArgs()
@@ -246,7 +246,9 @@ func (h *Home) handleNewDialogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// than only for the literal "claude" preset — otherwise a custom
 		// claude-compatible tool silently drops the pick.
 		if session.IsClaudeCompatible(command) {
-			claudeAccount = h.newDialog.GetClaudeAccount()
+			selectedAccount = h.newDialog.GetClaudeAccount()
+		} else if command == "codex" {
+			selectedAccount = h.newDialog.codexOptions.account()
 		}
 
 		parentSessionID := h.newDialog.GetParentSessionID()
@@ -264,7 +266,7 @@ func (h *Home) handleNewDialogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if !worktreeEnabled {
 			if _, err := os.Stat(path); os.IsNotExist(err) {
 				h.newDialog.Hide()
-				h.confirmDialog.ShowCreateDirectory(path, name, command, groupPath, toolOptionsJSON, claudeExtraArgs, claudeStartQuery, claudeAccount, launchModelID, parentSessionID, parentProjectPath)
+				h.confirmDialog.ShowCreateDirectory(path, name, command, groupPath, toolOptionsJSON, claudeExtraArgs, claudeStartQuery, selectedAccount, launchModelID, parentSessionID, parentProjectPath)
 				h.createDirName, h.createDirFromForm = typedName, true
 				return h, nil
 			}
@@ -319,7 +321,7 @@ func (h *Home) handleNewDialogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			toolOptionsJSON,
 			claudeExtraArgs,
 			claudeStartQuery,
-			claudeAccount,
+			selectedAccount,
 			launchModelID,
 			multiRepoEnabled,
 			additionalPaths,

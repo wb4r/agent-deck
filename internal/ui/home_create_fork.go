@@ -51,7 +51,7 @@ func (h *Home) createSessionInGroupWithWorktreeAndOptions(
 	toolOptionsJSON json.RawMessage,
 	claudeExtraArgs []string,
 	claudeStartQuery string,
-	claudeAccount string,
+	selectedAccount string,
 	launchModelID string,
 	multiRepoEnabled bool,
 	additionalPaths []string,
@@ -78,7 +78,7 @@ func (h *Home) createSessionInGroupWithWorktreeAndOptions(
 
 		// Resolve the account BEFORE anything is created: a refusal here must
 		// leave no worktree, branch or session behind.
-		resolvedAccount, accErr := resolveCreateAccount(claudeAccount, tool, command, sandboxEnabled, effectiveCreateGroup(groupPath, path, worktreePath, worktreeRepoRoot, worktreeBranch, multiRepoEnabled), accountParent)
+		resolvedAccount, accErr := resolveCreateAccount(selectedAccount, tool, command, sandboxEnabled, effectiveCreateGroup(groupPath, path, worktreePath, worktreeRepoRoot, worktreeBranch, multiRepoEnabled), accountParent)
 		if accErr != nil {
 			return sessionCreatedMsg{err: accErr, tempID: tempID}
 		}
@@ -202,8 +202,8 @@ func (h *Home) createSessionInGroupWithWorktreeAndOptions(
 		// session created under an account spawns on that login's auth. A new
 		// session has no conversation yet, so there is nothing to migrate —
 		// changing the slot LATER goes through session.SwitchAccount.
-		if claudeAccount != "" && session.IsClaudeCompatible(tool) {
-			inst.Account = claudeAccount
+		if selectedAccount != "" && session.IsClaudeCompatible(tool) {
+			inst.Account = selectedAccount
 		}
 		if inst.Account == "" && resolvedAccount != "" {
 			inst.Account = resolvedAccount
@@ -1510,11 +1510,14 @@ func forkWithStateWorkspaceJJ(parentPath, repoRoot, workspacePath, branch string
 // so it falls back to a logged-in account, or refuses. It touches nothing, so
 // callers run it before creating any worktree. An explicit account, a sandbox,
 // an ambient CLAUDE_CONFIG_DIR and non-Claude tools are left alone.
-func resolveCreateAccount(claudeAccount, tool, command string, sandboxEnabled bool, groupPath string, parent *session.Instance) (string, error) {
+func resolveCreateAccount(selectedAccount, tool, command string, sandboxEnabled bool, groupPath string, parent *session.Instance) (string, error) {
 	if tool == "" {
 		tool, _ = createSessionTool(command)
 	}
-	if claudeAccount != "" || sandboxEnabled || !session.IsClaudeCompatible(tool) || session.AmbientClaudeConfigDir() != "" {
+	if tool == "codex" && selectedAccount != "" {
+		return selectedAccount, session.ValidateAccountSlot(selectedAccount, tool)
+	}
+	if selectedAccount != "" || sandboxEnabled || !session.IsClaudeCompatible(tool) || session.AmbientClaudeConfigDir() != "" {
 		return "", nil
 	}
 	cfg, err := session.LoadUserConfig()

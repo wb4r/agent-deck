@@ -660,6 +660,8 @@ func (d *NewDialog) ShowInGroup(groupPath, groupName, defaultPath string, conduc
 	d.pathSoftSelected = true // activate soft-select for pre-filled path.
 	// Initialize tool options from global config.
 	d.geminiOptions.SetDefaults(false)
+	d.codexOptions.setAccounts(nil)
+	d.codexOptions.localOnly = func() bool { return !d.createsOffMachine() && !d.sandboxEnabled }
 	d.codexOptions.SetDefaults(false)
 	d.hermesOptions.SetDefaults(false)
 	d.kimiOptions.SetDefaults(session.KimiPermissionAlwaysAsk)
@@ -667,6 +669,14 @@ func (d *NewDialog) ShowInGroup(groupPath, groupName, defaultPath string, conduc
 	if userConfig, err := session.LoadUserConfig(); err == nil && userConfig != nil {
 		d.geminiOptions.SetDefaults(userConfig.Gemini.YoloMode)
 		d.codexOptions.SetDefaults(userConfig.Codex.YoloMode)
+		var slots []string
+		for name := range userConfig.Profiles {
+			if userConfig.GetProfileCodexConfigDir(name) != "" {
+				slots = append(slots, name)
+			}
+		}
+		slices.Sort(slots)
+		d.codexOptions.setAccounts(slots)
 		d.hermesOptions.SetDefaults(userConfig.Hermes.YoloMode)
 		d.kimiOptions.SetDefaults(userConfig.Kimi.PermissionMode)
 		d.ompOptions.SetDefaults(session.NewOMPOptions(userConfig))
