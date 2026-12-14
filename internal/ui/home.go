@@ -2348,6 +2348,12 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case deckPulse:
+		if h.deck.busy && msg == h.deck.generation {
+			h.deck.frame = (h.deck.frame + 1) % 8
+			return h, deckTick(msg)
+		}
+		return h, nil
 	case deckCleanupDone:
 		return h, h.deckCleaned(msg)
 	case deckResult:

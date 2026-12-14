@@ -14,7 +14,7 @@ func TestThemePresetPicker(t *testing.T) {
 	panel.visible = true
 	panel.selectedTheme = 2
 	seen := map[string]bool{}
-	for _, want := range []string{"dracula", "tokyo-night", "gruvbox", "catppuccin-mocha", "nord", "amoled"} {
+	for _, want := range []string{"dracula", "tokyo-night", "gruvbox", "catppuccin-mocha", "nord", "amoled", "codex-pink"} {
 		_, _, save := panel.Update(tea.KeyMsg{Type: tea.KeyRight})
 		cfg := panel.GetConfig()
 		if !save || cfg.Theme != want {

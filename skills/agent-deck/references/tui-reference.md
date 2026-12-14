@@ -175,8 +175,9 @@ its own mouse capture regardless.
 
 ### Deck Assistant
 
-Press **\** on the dashboard for quick chat, or click **Deck Assistant** above the groups for the expanded view. From a focused terminal, return to the dashboard with **Ctrl+Q** first. **/** still opens search.
+Press **\** on the dashboard for a floating chat over the live dashboard, or click **Deck Assistant** above the groups for the expanded view. From a focused terminal, return to the dashboard with **Ctrl+Q** first. **/** still opens search.
 
+- Shaded rows show your messages. A pink marker identifies replies and an animated indicator shows when Deck is working.
 - **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
 - **↑/↓** recalls prompts. **PgUp/PgDn** scrolls. A reply received while the panel is closed marks the sidebar entry.
 - Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.

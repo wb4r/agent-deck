@@ -22,7 +22,15 @@ import (
 )
 
 type deckTurn struct{ Ask, Reply string }
+type deckPulse uint64
+
+func deckTick(g deckPulse) tea.Cmd {
+	return tea.Tick(160*time.Millisecond, func(time.Time) tea.Msg { return g })
+}
+
 type deckAssistant struct {
+	frame                                 int
+	generation                            deckPulse
 	prefs                                 deckPrefs
 	prefPath                              string
 	pending                               *deckPlan
@@ -123,11 +131,20 @@ func (h *Home) deckKey(k tea.KeyMsg) tea.Cmd {
 		d.busy = true
 		prompt := h.deckPrompt()
 		haiku := d.prefs.Haiku
-		return func() tea.Msg { return askDeck(prompt, haiku) }
+		d.generation++
+		return tea.Batch(deckTick(d.generation), func() tea.Msg { return askDeck(prompt, haiku) })
 	}
 	var cmd tea.Cmd
 	d.input, cmd = d.input.Update(k)
 	return cmd
+}
+
+// Paint only the card cells, leaving the live list and terminal around it.
+func (h *Home) deckOverlay(background string) string {
+	card := h.deckView()
+	x := max(0, (h.width-lipgloss.Width(card))/2)
+	y := max(0, (h.height-lipgloss.Height(card))/2)
+	return overlayAtCells(background, card, y, x)
 }
 
 func (h *Home) deckView() string {
@@ -144,14 +161,36 @@ func (h *Home) deckView() string {
 	if len(d.history) == 0 {
 		lines = []string{"Try “Collapse all except HUGGG”", "“Switch to Nord” or “Who is waiting?”", "", "The selected model receives session names, status, groups and recent chat."}
 	}
-	for _, t := range d.history {
-		lines = append(lines, strings.Split(ansi.Wrap(accent.Render("You  ")+t.Ask, w, ""), "\n")...)
+	pink := lipgloss.Color(deckPink)
+	if paletteIsLight() {
+		pink = "#B71D58"
+	}
+	speaker := lipgloss.NewStyle().Foreground(pink).Bold(true)
+	question := lipgloss.NewStyle().Foreground(ColorText).Background(mixHex(ColorBg, ColorText, 0.11)).Width(w)
+	for idx, t := range d.history {
+		if idx > 0 {
+			lines = append(lines, "")
+		}
+		for j, line := range strings.Split(ansi.Wrap(t.Ask, w-7, ""), "\n") {
+			prefix := "       "
+			if j == 0 {
+				prefix = " You   "
+			}
+			lines = append(lines, question.Render(prefix+line))
+		}
 		if t.Reply != "" {
-			lines = append(lines, strings.Split(ansi.Wrap("Deck  "+t.Reply, w, ""), "\n")...)
+			for idx, line := range strings.Split(ansi.Wrap(t.Reply, w-7, ""), "\n") {
+				prefix := speaker.Render("│      ")
+				if idx == 0 {
+					prefix = speaker.Render("● Deck ")
+				}
+				lines = append(lines, prefix+line)
+			}
 		}
 	}
 	if d.busy {
-		lines = append(lines, dim.Render("Thinking…"))
+		spinner := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧"}
+		lines = append(lines, speaker.Render(" Deck  "+spinner[d.frame]+" Thinking…"))
 	}
 	end := max(min(height, len(lines)), len(lines)-d.scroll)
 	body := strings.Join(lines[max(0, end-height):end], "\n")
@@ -166,7 +205,7 @@ func (h *Home) deckView() string {
 		hint = "Ctrl+Y confirm · Esc cancel · PgUp review"
 	}
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorAccent).Padding(0, 1).Width(w + 2).Render(accent.Render("✦ Deck Assistant  ·  "+d.modelName()+"  ·  Ctrl+P switch") + "\n\n" + lipgloss.NewStyle().Height(height).Render(body) + "\n\n" + field.View() + "\n" + dim.Render(truncateDisplay(hint, w, "…")))
-	return lipgloss.Place(h.width, h.height, lipgloss.Center, lipgloss.Center, box)
+	return box
 }
 
 func (h *Home) deckPrompt() string {

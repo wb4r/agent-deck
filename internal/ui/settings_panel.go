@@ -159,7 +159,7 @@ var (
 
 // Theme names for radio selection
 var (
-	themeNames  = []string{"Dark", "Light", "System", "Dracula", "Tokyo Night", "Gruvbox", "Catppuccin Mocha", "Nord", "AMOLED Black"}
+	themeNames  = []string{"Dark", "Light", "System", "Dracula", "Tokyo Night", "Gruvbox", "Catppuccin Mocha", "Nord", "AMOLED Black", "Codex Pink"}
 	themeValues = session.ThemeNames()
 )
 

@@ -36,7 +36,7 @@ func boolRef(b bool) *bool { return &b }
 
 // ThemeNames returns the configuration keys in picker order.
 func ThemeNames() []string {
-	return []string{"dark", "light", "system", "dracula", "tokyo-night", "gruvbox", "catppuccin-mocha", "nord", "amoled"}
+	return []string{"dark", "light", "system", "dracula", "tokyo-night", "gruvbox", "catppuccin-mocha", "nord", "amoled", "codex-pink"}
 }
 
 func validTheme(name string) string {

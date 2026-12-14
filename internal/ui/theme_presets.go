@@ -6,6 +6,8 @@ import (
 )
 
 // Dashboard adaptations of familiar terminal color schemes.
+const deckPink = "#FF6596"
+
 var presetColors = map[string]map[string]string{
 	"dracula": {
 		"bg": "#282A36", "surface": "#343746", "border": "#6272A4", "text": "#F8F8F2",
@@ -36,6 +38,12 @@ var presetColors = map[string]map[string]string{
 		"text_dim": "#D8DEE9", "accent": "#88C0D0", "purple": "#B48EAD", "cyan": "#8FBCBB",
 		"green": "#A3BE8C", "yellow": "#EBCB8B", "orange": "#D08770", "red": "#E88B96",
 		"comment": "#A7B4CA", "brand_running": "#A3BE8C", "brand_waiting": "#EBCB8B", "brand_idle": "#D8DEE9",
+	},
+	"codex-pink": {
+		"bg": "#1D1D21", "surface": "#303036", "border": "#48484F", "text": "#F1EFF2",
+		"text_dim": "#B9B6C0", "accent": deckPink, "purple": "#C2B5E3", "cyan": "#93C7D8",
+		"green": "#91D0A5", "yellow": "#EAC67F", "orange": "#E6A579", "red": "#FF796F",
+		"comment": "#9D9BA6", "brand_running": "#91D0A5", "brand_waiting": "#EAC67F", "brand_idle": "#B9B6C0",
 	},
 	"amoled": {
 		"bg": "#000000", "surface": "#101010", "border": "#404040", "text": "#FFFFFF",

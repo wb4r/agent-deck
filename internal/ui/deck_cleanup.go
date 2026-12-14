@@ -152,7 +152,8 @@ func (h *Home) deckConfirm() tea.Cmd {
 		return h.finishDeck(deckResult{Reply: "Selection changed. Ask again to review the current list."})
 	}
 	profile := h.profile
-	return func() tea.Msg { return deckCleanupDone{plan: p, err: runDeckCleanup(profile, p)} }
+	d.generation++
+	return tea.Batch(deckTick(d.generation), func() tea.Msg { return deckCleanupDone{plan: p, err: runDeckCleanup(profile, p)} })
 }
 
 type deckCleanupDone struct {

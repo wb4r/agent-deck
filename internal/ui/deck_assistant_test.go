@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/asheshgoplani/agent-deck/internal/session"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
@@ -58,5 +59,27 @@ func TestDeckAssistantOverlay(t *testing.T) {
 	h.handleMainKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 	if !h.search.IsVisible() {
 		t.Fatal("search shortcut")
+	}
+}
+
+func TestDeckAssistantBackdrop(t *testing.T) {
+	withThemeOverrides(t, ThemeDark, nil)
+	h := &Home{width: 120, height: 35}
+	h.deck.initialized = true
+	h.deck.history = []deckTurn{{Ask: "Hello", Reply: "Ready here"}}
+	h.deck.input = textinput.New()
+	h.deck.busy = true
+	bg := strings.Repeat(strings.Repeat("x", 120)+"\n", 34) + strings.Repeat("x", 120)
+	view := h.deckOverlay(bg)
+	rows := strings.Split(view, "\n")
+	if len(rows) != 35 || rows[0] != strings.Repeat("x", 120) || !strings.HasPrefix(rows[17], "xxx") || !strings.HasSuffix(rows[17], "xxx") {
+		t.Fatal("dashboard obscured outside card")
+	}
+	if !strings.Contains(view, "Thinking") || !strings.Contains(view, fgSeq(t, deckPink)) || !strings.Contains(view, "Ready here") {
+		t.Fatal("missing reply style or busy indication")
+	}
+	h.deck.frame++
+	if view == h.deckOverlay(bg) {
+		t.Fatal("static busy indicator")
 	}
 }

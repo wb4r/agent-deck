@@ -611,9 +611,6 @@ func (h *Home) renderFrame() string {
 	if h.helpOverlay.IsVisible() {
 		return h.helpOverlay.View()
 	}
-	if h.deck.open {
-		return h.deckView()
-	}
 	if h.search.IsVisible() {
 		return h.search.View()
 	}
@@ -1103,6 +1100,9 @@ func (h *Home) renderFrame() string {
 	// This is the single source of truth for output height - guarantees exactly h.height lines
 	// regardless of component content, ANSI codes, or terminal differences
 	content := b.String()
+	if h.deck.open {
+		content = h.deckOverlay(fitViewportRows(content, h.width, h.height))
+	}
 	if h.sessionSwitcher.IsVisible() {
 		// Overlays compose on rows already fitted to the viewport, and the
 		// composite then goes through the same final clamp as every frame
