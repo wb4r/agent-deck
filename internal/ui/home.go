@@ -5395,7 +5395,7 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				// Apply theme changes live
 				h.stopThemeWatcher()
-				resolvedTheme := session.ResolveTheme()
+				resolvedTheme := session.ResolvePalette()
 				InitTheme(resolvedTheme)
 				h.restylePlaceholders()
 				h.propagateThemeToSessions()

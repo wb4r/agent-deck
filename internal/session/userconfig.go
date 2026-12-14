@@ -5863,12 +5863,7 @@ func GetTheme() string {
 	if err != nil || config == nil {
 		return "dark"
 	}
-	switch config.Theme {
-	case "dark", "light", "system":
-		return config.Theme
-	default:
-		return "dark"
-	}
+	return validTheme(config.Theme)
 }
 
 // ThemeColorOverrides returns the [theme_colors.<theme>] table for a resolved
@@ -5885,6 +5880,15 @@ func ThemeColorOverrides(theme string) map[string]string {
 // If theme is "system", detects the OS dark mode setting.
 // Falls back to "dark" on detection failure.
 func ResolveTheme() string {
+	if ResolvePalette() == "light" {
+		return "light"
+	}
+	return "dark"
+}
+
+// ResolvePalette preserves named presets for the dashboard, while terminal
+// subprocesses continue to receive a simple dark or light background.
+func ResolvePalette() string {
 	theme := GetTheme()
 	if theme != "system" {
 		return theme

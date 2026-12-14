@@ -34,13 +34,22 @@ type ConfigKey struct {
 
 func boolRef(b bool) *bool { return &b }
 
+// ThemeNames returns the configuration keys in picker order.
+func ThemeNames() []string {
+	return []string{"dark", "light", "system", "dracula", "tokyo-night", "gruvbox", "catppuccin-mocha", "nord", "amoled"}
+}
+
+func validTheme(name string) string {
+	if slices.Contains(ThemeNames(), name) {
+		return name
+	}
+	return "dark"
+}
+
 var configKeys = []ConfigKey{
-	{Key: "theme", Section: "General", Label: "Theme", Help: "Color theme: dark, light, or follow the system appearance", Type: "enum", Values: []string{"dark", "light", "system"}, Aliases: []string{"ui.theme"},
+	{Key: "theme", Section: "General", Label: "Theme", Help: "Terminal color palette or system appearance", Type: "enum", Values: ThemeNames(), Aliases: []string{"ui.theme"},
 		get: func(c *UserConfig) any {
-			if c.Theme == "light" || c.Theme == "system" {
-				return c.Theme
-			}
-			return "dark"
+			return validTheme(c.Theme)
 		},
 		set: func(c *UserConfig, v any) { c.Theme = v.(string) }},
 	{Key: "default_tool", Section: "General", Label: "Default tool", Help: "Tool preselected for new sessions (empty = none)", Type: "string",

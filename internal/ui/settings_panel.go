@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -80,7 +81,7 @@ type SettingsPanel struct {
 	toolValues []string
 
 	// Setting values
-	selectedTheme       int // 0=dark, 1=light, 2=system
+	selectedTheme       int // Index into themeValues
 	selectedTool        int // index into toolNames/toolValues
 	dangerousMode       bool
 	claudeConfigDir     string
@@ -158,8 +159,8 @@ var (
 
 // Theme names for radio selection
 var (
-	themeNames  = []string{"Dark", "Light", "System"}
-	themeValues = []string{"dark", "light", "system"}
+	themeNames  = []string{"Dark", "Light", "System", "Dracula", "Tokyo Night", "Gruvbox", "Catppuccin Mocha", "Nord", "AMOLED Black"}
+	themeValues = session.ThemeNames()
 )
 
 // Embedded sidebar density names for radio selection. Index order must match
@@ -294,14 +295,7 @@ func (s *SettingsPanel) SetProfile(profile string) {
 // LoadConfig populates panel values from a UserConfig
 func (s *SettingsPanel) LoadConfig(config *session.UserConfig) {
 	// Load theme
-	switch config.Theme {
-	case "light":
-		s.selectedTheme = 1
-	case "system":
-		s.selectedTheme = 2
-	default:
-		s.selectedTheme = 0
-	}
+	s.selectedTheme = max(0, slices.Index(themeValues, config.Theme))
 
 	// Rebuild tool lists: built-ins + custom tools + "None".
 	s.buildToolLists(config)
@@ -1053,7 +1047,7 @@ func (s *SettingsPanel) View() string {
 		content.WriteString(warningStyle.Render(" (restart required)"))
 	}
 	content.WriteString("\n")
-	themeRow := s.renderRadioGroup(themeNames, s.selectedTheme, s.cursor == int(SettingTheme))
+	themeRow := fmt.Sprintf("← %s →  %d/%d  %s", themeNames[s.selectedTheme], s.selectedTheme+1, len(themeNames), themeSwatches())
 	if s.cursor == int(SettingTheme) {
 		themeRow = highlightStyle.Render(themeRow)
 	}

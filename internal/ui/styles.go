@@ -122,6 +122,7 @@ func InitTheme(theme string) {
 	themeMu.Lock()
 	defer themeMu.Unlock()
 	setPalette(resolved)
+	applyColorOverrides(presetColors[theme])
 	applyColorOverrides(overrides)
 	initStyles()
 }
