@@ -181,6 +181,7 @@ Press `\` on the dashboard for a floating chat over the live dashboard, or click
 - **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
 - Scroll with the mouse wheel, **↑/↓** or **PgUp/PgDn**. **Ctrl+Home/End** jumps to the oldest or newest line. **Alt+↑/↓** recalls prompts. A reply received while the panel is closed marks the sidebar entry.
 - **Ctrl+V** attaches a clipboard image. **Ctrl+X** removes the last attachment. **Enter** sends the images to the selected provider. Image support depends on the model.
+- Ask “Which Claude chats are open outside Deck?” for a numbered list of local Claude CLI chats. Say “import 2 and 4” to copy those conversations. Numbers refer to your last list in this window.
 - Try “Bring my Claude chat Design Notes here” to open a separate copy of a saved local Claude or Codex conversation under **Imported**. Both copies use the same project files. The original terminal stays open.
 - Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.
 - **Alt+H** on a dashboard group hides or restores it without stopping sessions. **Alt+I** reveals or conceals hidden groups. The assistant also understands “hide Design” and “show Design”.

@@ -63,6 +63,9 @@ func parseDeckImport(q string) (deckImportQuery, bool) {
 // Discovery and native forks are local. A model response cannot launch an
 // external conversation or supply a command, path or account.
 func (h *Home) deckImportRequest(q string) tea.Cmd {
+	if cmd := h.deckDiscovery(q); cmd != nil {
+		return cmd
+	}
 	prior, storage := h.deck.importMatch, h.storage
 	if prior != nil && deckImportFollowup.MatchString(q) {
 		return func() tea.Msg { return prior.startCopy(storage) }

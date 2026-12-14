@@ -1,0 +1,164 @@
+package ui
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/asheshgoplani/agent-deck/internal/recall/reader"
+	"github.com/asheshgoplani/agent-deck/internal/session"
+	"github.com/asheshgoplani/agent-deck/internal/termtext"
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+var (
+	openQuestion   = regexp.MustCompile(`(?i)\b(list|show|which|what|see|find|display|discover|available|how many|any|where)\b`)
+	openScope      = regexp.MustCompile(`(?i)\b(open|live|outside|external|running|active|importable|import|elsewhere|other|available)\b`)
+	openChat       = regexp.MustCompile(`(?i)\b(chats?|sessions?|conversations?|windows?|terminals?|claude)\b`)
+	numberedImport = regexp.MustCompile(`(?i)^(?:please |can you |could you )*(?:import|bring|copy|pull|add)(?: in)?(?: the)?(?: chats?| sessions?)? (?:numbers? )?([#0-9]+(?:(?: *, *| +and +| +| *& *)#?[0-9]+)*)(?: here| into deck| into decker)?(?: please)?[.!?]*$`)
+	numberToken    = regexp.MustCompile(`[0-9]+`)
+)
+
+func wantsOpenClaude(q string) bool {
+	s := strings.ToLower(q)
+	return openQuestion.MatchString(s) && openChat.MatchString(s) && !strings.Contains(s, "codex") &&
+		(openScope.MatchString(s) || strings.Contains(s, "claude") && strings.Contains(s, "list"))
+}
+
+type openClaudeRecord struct {
+	PID                                    int
+	ProcStart                              json.RawMessage
+	SessionID, Cwd, Name, Kind, Entrypoint string
+}
+
+func (r openClaudeRecord) external() bool {
+	if r.PID <= 0 || (r.Kind != "" && r.Kind != "interactive") || (r.Entrypoint != "" && r.Entrypoint != "cli") {
+		return false
+	}
+	pid := strconv.Itoa(r.PID)
+	if runtime.GOOS != "linux" {
+		out, err := exec.Command("ps", "-p", pid, "-o", "comm=").Output()
+		return err == nil && strings.Contains(strings.ToLower(string(out)), "claude")
+	}
+	proc := filepath.Join("/proc", pid)
+	b, err := os.ReadFile(filepath.Join(proc, "stat"))
+	if err != nil {
+		return false
+	}
+	// Fields after the process name start at field 3. Compare start time
+	// (field 22) so that a recycled PID cannot resurrect a stale chat.
+	fields := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+	if len(fields) < 20 || fields[0] == "Z" {
+		return false
+	}
+	if start := strings.Trim(string(r.ProcStart), "\""); start != "" && start != "null" && start != fields[19] {
+		return false
+	}
+	env, _ := os.ReadFile(filepath.Join(proc, "environ"))
+	return !bytes.Contains(append([]byte{0}, env...), []byte("\x00AGENTDECK_INSTANCE_ID="))
+}
+
+func openClaudeChats(roots []reader.Root, seen map[string]bool) []deckChatMatch {
+	var matches []deckChatMatch
+	cfg, _ := session.LoadUserConfig()
+	for _, root := range roots {
+		if root.Harness != reader.HarnessClaude {
+			continue
+		}
+		dir := filepath.Join(root.Dir, "sessions")
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if !e.Type().IsRegular() || filepath.Ext(e.Name()) != ".json" {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			var r openClaudeRecord
+			if err != nil || json.Unmarshal(data, &r) != nil || seen[r.SessionID] || !session.IsBareClaudeSessionUUID(r.SessionID) || !filepath.IsAbs(r.Cwd) || !r.external() {
+				continue
+			}
+			title := strings.Join(strings.Fields(termtext.Clean(r.Name)), " ")
+			if title == "" {
+				title = filepath.Base(r.Cwd) + " · " + r.SessionID[:8]
+			}
+			account := root.Profile
+			if cfg == nil || cfg.GetProfileClaudeConfigDir(account) == "" {
+				account = ""
+			}
+			matches = append(matches, deckChatMatch{title, root.Harness, r.Cwd, r.SessionID, root.Dir, account})
+			seen[r.SessionID] = true
+		}
+	}
+	sort.Slice(matches, func(i, j int) bool {
+		if matches[i].title == matches[j].title {
+			return matches[i].id < matches[j].id
+		}
+		return strings.ToLower(matches[i].title) < strings.ToLower(matches[j].title)
+	})
+	return matches
+}
+
+func (h *Home) deckDiscovery(q string) tea.Cmd {
+	storage := h.storage
+	if wantsOpenClaude(q) {
+		return func() tea.Msg {
+			if storage == nil {
+				return deckResult{Reply: "I couldn’t read the Deck session list."}
+			}
+			rows, _, err := storage.LoadLite()
+			if err != nil {
+				return deckResult{Reply: "I couldn’t read the Deck session list."}
+			}
+			seen := map[string]bool{}
+			for _, r := range rows {
+				seen[r.ClaudeSessionID] = true
+			}
+			chats := openClaudeChats(session.RecallRoots(), seen)
+			var b strings.Builder
+			fmt.Fprintf(&b, "Open Claude chats outside Deck (%d)", len(chats))
+			for i, m := range chats {
+				fmt.Fprintf(&b, "\n%d. %s", i+1, m.title)
+			}
+			if len(chats) > 0 {
+				b.WriteString("\nSay “import 1” or use several numbers. Originals stay open.")
+			}
+			return deckResult{Reply: b.String(), openChats: chats, listed: true}
+		}
+	}
+	parts := numberedImport.FindStringSubmatch(q)
+	if parts == nil || len(h.deck.openChats) == 0 {
+		return nil
+	}
+	list := h.deck.openChats
+	return func() tea.Msg {
+		var selected []deckChatMatch
+		used := map[int]bool{}
+		for _, n := range numberToken.FindAllString(parts[1], -1) {
+			i, err := strconv.Atoi(n)
+			if err != nil || i < 1 || i > len(list) {
+				return deckResult{Reply: "That number isn’t on the last list. Nothing imported."}
+			}
+			if !used[i] {
+				selected = append(selected, list[i-1])
+				used[i] = true
+			}
+		}
+		var replies []string
+		for _, m := range selected {
+			path := filepath.Join(m.root, "projects", session.ConvertToClaudeDirName(m.cwd), m.id+".jsonl")
+			if st, err := os.Lstat(path); err != nil || !st.Mode().IsRegular() || st.Size() == 0 {
+				replies = append(replies, m.title+" has no saved history to copy yet.")
+				continue
+			}
+			replies = append(replies, m.startCopy(storage).Reply)
+		}
+		return deckResult{Reply: strings.Join(replies, "\n")}
+	}
+}

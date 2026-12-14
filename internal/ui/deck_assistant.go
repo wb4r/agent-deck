@@ -30,6 +30,7 @@ func deckTick(g deckPulse) tea.Cmd {
 }
 
 type deckAssistant struct {
+	openChats                             []deckChatMatch
 	importMatch                           *deckChatMatch
 	images                                []deckImage
 	pasting                               bool
@@ -48,6 +49,8 @@ type deckAssistant struct {
 }
 
 type deckResult struct {
+	openChats             []deckChatMatch
+	listed                bool
 	importMatch           *deckChatMatch
 	Actions               []deckResult
 	Action, Target, Reply string
@@ -449,6 +452,9 @@ func (h *Home) finishDeck(r deckResult) tea.Cmd {
 	reply, cmd := h.handleDeckResult(r)
 	d.snapshot = nil
 	d.importMatch = r.importMatch
+	if r.listed {
+		d.openChats = r.openChats
+	}
 	if d.busy {
 		return cmd
 	}
