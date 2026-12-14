@@ -1210,6 +1210,7 @@ type Home struct {
 	// see scheduleInsertPreviewRefresh.
 	insertPreviewRefreshPending bool
 	embeddedRefreshPending      bool
+	embeddedFocusPolled         time.Time // last focus-request check from an embedded frame
 	// openInNewWindowSink is an optional override used by tests to capture
 	// Shift+Enter dispatches without spawning a real iTerm2 window. When
 	// nil, the dispatch calls terminal.OpenSessionInNewWindow directly.
@@ -2634,6 +2635,12 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return h, h.installEmbeddedTerminal(msg)
 
 	case embeddedFrameMsg:
+		// A Ctrl+Down/Up jump inside the embedded client repaints it at once;
+		// pick up its focus request now rather than on the next 2s tick.
+		if h.embeddedMode && h.insertModeRemoteName == "" && time.Since(h.embeddedFocusPolled) > 150*time.Millisecond {
+			h.embeddedFocusPolled = time.Now()
+			_ = h.consumeFocusRequest(statedb.GetGlobal())
+		}
 		return h, h.updateEmbeddedFrame(msg)
 
 	case embeddedRefreshMsg:

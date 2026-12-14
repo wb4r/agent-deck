@@ -833,6 +833,14 @@ func (h *Home) consumeFocusRequest(db *statedb.StateDB) tea.Cmd {
 	if !h.SelectSessionByID(id) {
 		return nil
 	}
+	// The embedded client was switched to this session from inside it
+	// (Ctrl+Down/Up): the embedded marker follows, so only one row is marked.
+	if h.embeddedMode && h.insertModeRemoteName == "" && !attach {
+		if inst := h.getInstanceByID(id); inst != nil {
+			h.insertModeSessionID = id
+			h.insertTool = inst.GetToolThreadSafe()
+		}
+	}
 	if !attach {
 		return nil
 	}

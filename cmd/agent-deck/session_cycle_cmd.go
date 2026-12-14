@@ -88,11 +88,12 @@ func handleSessionCycle(profile string, args []string) {
 		}
 		return
 	}
-	if err := tmux.SwitchClientTo(*client, order[next].tmuxName, order[next].id); err != nil {
-		exitCLI(1)
-	}
-	// Move the dashboard's cursor along, so it is on this session after detach.
+	// Tell the dashboard first, so the repaint the switch causes finds it.
 	if db := storage.GetDB(); db != nil {
 		_ = routeFocus(db, instances, order[next].id, time.Now().UnixNano(), false, nil, nil)
 	}
+	if err := tmux.SwitchClientTo(*client, order[next].tmuxName, order[next].id); err != nil {
+		exitCLI(1)
+	}
+
 }
