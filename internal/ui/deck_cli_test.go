@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -78,5 +79,20 @@ func TestDeckCLIEnv(t *testing.T) {
 	env := strings.Join(deckCLIEnv("work"), "\n")
 	if !strings.Contains(env, "\nAGENTDECK_PROFILE=work") || strings.Count(env, "PATH=") < 1 {
 		t.Fatalf("env %s", env)
+	}
+}
+
+func TestDeckPromptCreatesStartableSessions(t *testing.T) {
+	withAccountsConfig(t)
+	h := NewHome()
+	h.deck.history = []deckTurn{{Ask: "create a new claude sonnet 55, no group"}}
+	p := h.deckPromptForTurn(false)
+	for _, want := range []string{"agent-deck launch", "-g my-sessions", deckHome()} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+	if home, _ := os.UserHomeDir(); deckHome() != home {
+		t.Fatalf("model runs in %s, not the home folder", deckHome())
 	}
 }
