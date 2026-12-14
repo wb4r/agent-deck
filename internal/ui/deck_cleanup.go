@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -101,33 +100,6 @@ func (h *Home) deckToggleHidden() {
 	} else {
 		h.setNotice("Hidden groups concealed")
 	}
-}
-
-// Only complete imperatives consisting entirely of named chats qualify.
-// Questions, conditions, prose and mixed actions go to the selected model.
-var (
-	deckChatVerb = regexp.MustCompile(`(?i)^(delete|remove|archive) +(.+)$`)
-	deckChatAnd  = regexp.MustCompile(`(?i) +and +`)
-	deckChatName = regexp.MustCompile(`(?i)^(?:chat|session) +(?:(?:known as|named|called) +)?([\pL\pN_-]+|"[^"]+")$`)
-)
-
-func directDeckChats(q string) deckResult {
-	m := deckChatVerb.FindStringSubmatch(q)
-	if m == nil {
-		return deckResult{}
-	}
-	r := deckResult{Action: strings.ToLower(m[1])}
-	if r.Action == "remove" {
-		r.Action = "delete"
-	}
-	for _, part := range deckChatAnd.Split(m[2], -1) {
-		name := deckChatName.FindStringSubmatch(part)
-		if name == nil {
-			return deckResult{}
-		}
-		r.Sessions = append(r.Sessions, strings.Trim(name[1], `"`))
-	}
-	return r
 }
 
 type deckPlan struct {

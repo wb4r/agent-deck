@@ -86,10 +86,8 @@ func TestDeckCleanupEscAfterSend(t *testing.T) {
 	if strings.Contains(prompt, `"Ask":"delete`) || !strings.Contains(prompt, `"Ask":"old"`) || !strings.Contains(prompt, `"Title":"A-2"`) {
 		t.Fatal(prompt)
 	}
-	r, ok := cmd().(deckResult)
-	if !ok || r.Action != "delete" || strings.Join(r.Sessions, ",") != "A-2,A" {
-		t.Fatalf("command did not resolve both chats locally: %+v", r)
-	}
+	// The model's answer arrives after Esc.
+	r := deckResult{Action: "delete", Sessions: []string{"A-2", "A"}}
 	if h.finishDeck(r) == nil || !h.deck.busy || h.deck.unread {
 		t.Fatal("request did not start in background")
 	}
@@ -126,16 +124,9 @@ func TestDeckCleanupExactChatTargets(t *testing.T) {
 	tree := session.NewGroupTreeWithGroups(nil, []*session.GroupData{{Path: "one", Name: "One"}, {Path: "two", Name: "Two"}})
 	tree.Groups["one"].Sessions = []*session.Instance{{ID: "first", Title: "A", Status: session.StatusWaiting}, {ID: "second", Title: "A-2", Status: session.StatusWaiting}, {ID: "third", Title: "A-22", Status: session.StatusIdle}}
 	h := &Home{groupTree: tree}
-	q := "delete chat known as A-2 and chat known as A"
-	r := directDeckChats(q)
-	p, err := deckChatPlan(tree, r.Action, r.Sessions, "")
+	p, err := deckChatPlan(tree, "delete", []string{"A-2", "A"}, "")
 	if err != nil || strings.Join(p.IDs, ",") != "second,first" || len(p.Paths) != 0 {
 		t.Fatalf("wrong chats %v %v", p, err)
-	}
-	for _, q := range []string{"can I delete chat A?", "don't delete chat A", "delete chat A if idle", "delete chat A and hide Two", "delete group one", "delete chat A?", "delete chat A and keep A-2"} {
-		if directDeckChats(q).Action != "" {
-			t.Fatalf("incorrect direct dispatch %q", q)
-		}
 	}
 	for _, bad := range [][]string{{"A-", "A"}, {"A", "a"}, {"*"}, {"one"}, {""}} {
 		if _, err := deckChatPlan(tree, "delete", bad, ""); err == nil {

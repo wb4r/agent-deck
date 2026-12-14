@@ -12,30 +12,6 @@ import (
 	"github.com/asheshgoplani/agent-deck/internal/session"
 )
 
-func TestDeckImportRequest(t *testing.T) {
-	for _, tc := range []struct {
-		q, title string
-		ask      bool
-	}{
-		{"are you able to bring existing chats here? for example there is a claude chat DESIGN PROJECT PLANNING or something similar. can it be brought here?", "DESIGN PROJECT PLANNING", true},
-		{"Bring DESIGN PROJECT PLANNING here", "DESIGN PROJECT PLANNING", false},
-		{"import my Claude chat called \"Release notes\" into Agent Deck", "Release notes", false},
-		{"bring the codex session Review to Decker", "Review", false},
-		{"can you import existing chats?", "", true},
-	} {
-		r, ok := parseDeckImport(tc.q)
-		if !ok || r.title != tc.title || r.ask != tc.ask {
-			t.Errorf("%q got %+v %v", tc.q, r, ok)
-		}
-	}
-	h := &Home{}
-	for _, q := range []string{"don't import chat A", "delete chat x", "hello", "add a group", "bring it here", "yes", "what does import mean?"} {
-		if h.deckImportRequest(q) != nil {
-			t.Errorf("unexpected import for %q", q)
-		}
-	}
-}
-
 func TestDeckImportNativeCopy(t *testing.T) {
 	withAccountsConfig(t)
 	root := t.TempDir()

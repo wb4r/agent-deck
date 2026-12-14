@@ -44,27 +44,12 @@ func TestDeckDragCopy(t *testing.T) {
 	}
 }
 
-func TestDeckScreenshotLookup(t *testing.T) {
+func TestDeckImageOnlyPrompt(t *testing.T) {
+	withAccountsConfig(t)
 	h := NewHome()
 	h.deck.history = []deckTurn{{Ask: "old", Reply: "I can't list chats"}, {Ask: "[📎 1]"}}
 	p := h.deckPromptForTurn(true)
-	if !strings.Contains(p, "list_open_claude") || strings.Contains(p, "I can't list chats") {
-		t.Fatal("image prompted with stale limits")
-	}
-	lookup := func() tea.Msg { return deckResult{listed: true} }
-	for _, response := range []string{
-		`{"action":"list_open_claude"}`,
-		`{"actions":[{"action":"list_open_claude"}]}`,
-		`The image shows "what chats can you see open outside this decker for claude? i want to import some here". I can't see Claude or Codex.`,
-	} {
-		if !routeDeckAnswer(parseDeckAnswer(response), true, lookup, nil).(deckResult).listed {
-			t.Errorf("lookup missed %q", response)
-		}
-	}
-	if r := routeDeckAnswer(parseDeckAnswer(`{"action":"delete","sessions":["Demo"]}`), true, lookup, nil).(deckResult); r.Action != "" || len(r.Actions) != 0 {
-		t.Fatal("image executed changes")
-	}
-	if r := routeDeckAnswer(deckResult{Reply: "A landscape"}, true, lookup, nil).(deckResult); r.Reply != "A landscape" {
-		t.Fatal("unrelated image changed")
+	if !strings.Contains(p, "agent-deck chats open") || !strings.Contains(p, "only the attached image") {
+		t.Fatal("image turn lacks tools or framing")
 	}
 }

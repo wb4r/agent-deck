@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
-
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/asheshgoplani/agent-deck/internal/recall/reader"
 	"github.com/asheshgoplani/agent-deck/internal/session"
@@ -19,84 +16,9 @@ import (
 
 type deckImportQuery struct {
 	title, tool string
-	ask         bool
 }
 type deckChatMatch struct {
 	title, tool, cwd, id, root, account string
-}
-
-var (
-	deckImportVerb        = regexp.MustCompile(`(?i)^(?:(?:decker[, ]+|please |can you |could you |would you |are you able to )+)?(bring|import|pull|copy|add|resume) +(.+)$`)
-	deckImportTarget      = regexp.MustCompile(`(?i)^(?:(?:the|a|my|an|existing|saved) +)*(?:(claude(?: code)?|codex) +)?(?:(chats?|conversations?|sessions?)\b *(?:(?:called|named|known as|titled) +)?)?(.*)$`)
-	deckImportDestination = regexp.MustCompile(`(?i) +(?:over )?(?:here|(?:in|into|to|on) +(?:the +)?(?:agent[ -]?)?deck(?:er)?)(?: +please)?[.!?]*$`)
-	deckImportExample     = regexp.MustCompile(`(?i)\b(?:for example[, ]+)?(?:there(?:'s| is) +)?(?:a |an |my )?((?:(?:claude(?: code)?|codex) +)?(?:chat|session|conversation) +.+?)(?: +or something similar|[.?]|$)`)
-	deckImportFollowup    = regexp.MustCompile(`(?i)^(?:yes[, ]+)?(?:(?:bring|import|copy|add|pull) (?:it|that|that one)(?: here| into deck)?|yes|do it)(?: please)?[.!]?[ ]*$`)
-)
-
-func parseDeckImport(q string) (deckImportQuery, bool) {
-	var r deckImportQuery
-	q = strings.Join(strings.Fields(q), " ")
-	m := deckImportVerb.FindStringSubmatch(q)
-	if m == nil {
-		return r, false
-	}
-	target := m[2]
-	r.ask = strings.HasPrefix(strings.ToLower(q), "are you able to ") || strings.Contains(q, "?")
-	if r.ask {
-		if ex := deckImportExample.FindStringSubmatch(q); ex != nil {
-			target = ex[1]
-		}
-	}
-	withoutDest := deckImportDestination.ReplaceAllString(target, "")
-	parts := deckImportTarget.FindStringSubmatch(withoutDest)
-	if parts == nil || (withoutDest == target && parts[1] == "" && parts[2] == "" && !strings.EqualFold(m[1], "import")) {
-		return r, false
-	}
-	r.tool = strings.TrimSuffix(strings.ToLower(parts[1]), " code")
-	r.title = strings.Trim(parts[3], " .!?\"'“”✳")
-	if strings.EqualFold(r.title, "it") || strings.EqualFold(r.title, "that") {
-		return r, false
-	}
-	return r, true
-}
-
-// Discovery and native forks are local. A model response cannot launch an
-// external conversation or supply a command, path or account.
-func (h *Home) deckImportRequest(q string) tea.Cmd {
-	if cmd := h.deckDiscovery(q); cmd != nil {
-		return cmd
-	}
-	prior, storage := h.deck.importMatch, h.storage
-	if prior != nil && deckImportFollowup.MatchString(q) {
-		return func() tea.Msg { return prior.startCopy(storage) }
-	}
-	request, ok := parseDeckImport(q)
-	if !ok {
-		return nil
-	}
-	return func() tea.Msg {
-		if request.title == "" {
-			return deckResult{Reply: "I can bring in a separate copy of a saved Claude or Codex chat. What’s its title?"}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		matches, err := findDeckChats(ctx, session.RecallRoots(), request)
-		if err != nil {
-			return deckResult{Reply: "I couldn’t finish searching saved chats."}
-		}
-		switch len(matches) {
-		case 0:
-			return deckResult{Reply: fmt.Sprintf("I couldn’t find a saved local chat named %q.", request.title)}
-		case 1:
-			m := matches[0]
-			if request.ask {
-				return deckResult{Reply: fmt.Sprintf("I found %q. I can open an independent copy in Imported and leave the original untouched.", m.title), importMatch: &m}
-			}
-			return m.startCopy(storage)
-		default:
-			return deckResult{Reply: fmt.Sprintf("I found several chats named %q. Include the app or use the full conversation ID.", request.title)}
-		}
-	}
 }
 
 func (m deckChatMatch) startCopy(storage *session.Storage) deckResult {
