@@ -611,6 +611,9 @@ func (h *Home) renderFrame() string {
 	if h.helpOverlay.IsVisible() {
 		return h.helpOverlay.View()
 	}
+	if h.deck.open {
+		return h.deckView()
+	}
 	if h.search.IsVisible() {
 		return h.search.View()
 	}
@@ -1138,6 +1141,15 @@ func (h *Home) renderPanelTitle(title string, width int) string {
 	underlineLen := max(0, width)
 	underline := underlineStyle.Render(strings.Repeat("─", underlineLen))
 
+	if title == h.sidebarTitle() {
+		label := "✦ Deck Assistant  [\\]"
+		if h.deck.busy {
+			label = "✦ Deck · thinking…"
+		} else if h.deck.unread {
+			label = "✦ Deck · new reply"
+		}
+		underline = lipgloss.NewStyle().Foreground(ColorAccent).Bold(true).Width(width).Render(truncateDisplay(label, width, "…"))
+	}
 	return titleStyle.Render(title) + "\n" + underline
 }
 

@@ -236,6 +236,7 @@ type pendingTitle struct {
 
 // Home is the main application model
 type Home struct {
+	deck deckAssistant
 	// Dimensions
 	width  int
 	height int
@@ -2347,6 +2348,8 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case deckResult:
+		return h, h.finishDeck(msg)
 	case quitMsg:
 		// Execute final shutdown logic after splash delay
 		return h, h.performFinalShutdown(bool(msg))
@@ -5252,6 +5255,9 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if h.askDialog.IsVisible() {
 			return h, h.askDialog.Update(msg)
 		}
+		if h.deck.open {
+			return h, h.deckKey(msg)
+		}
 		h.tel.sampler.KeyPressed()
 		// Hands on the keyboard means the mouse is not about to grab anything,
 		// and the terminal stops reporting motion the instant the pointer
@@ -5639,6 +5645,10 @@ func (h *Home) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 
+		if msg.Y == h.getListContentStartY()-1 && !h.embeddedMode {
+			h.showDeck(true)
+			return h, nil
+		}
 		itemIndex := h.mouseYToItemIndex(msg.Y)
 		if itemIndex < 0 || itemIndex >= len(h.flatItems) {
 			return h, nil
@@ -6601,6 +6611,9 @@ func (h *Home) handleMainKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return h, nil
 
+	case "\\":
+		h.showDeck(false)
+		return h, nil
 	case "/":
 		// The quick local title filter; Tab from it reaches Recall, and G
 		// opens Recall directly.

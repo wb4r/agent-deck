@@ -465,6 +465,7 @@ func (h *HelpOverlay) allKeySections() []helpSection {
 			title: "SEARCH & FILTER",
 			items: [][2]string{
 				{searchKey, "Open search"},
+				{"\\", "Deck Assistant (Alt+Enter expands, Esc returns)"},
 				{"0", "Clear status filter (show all)"},
 				{"!", "Filter running"},
 				{"@", "Filter waiting"},

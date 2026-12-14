@@ -173,6 +173,16 @@ its own mouse capture regardless.
 | `r` | Rename group (**rebindable**) |
 | `Tab` | Toggle expand |
 
+### Deck Assistant
+
+Press **\** on the dashboard for quick chat, or click **Deck Assistant** above the groups for the expanded view. From a focused terminal, return to the dashboard with **Ctrl+Q** first. **/** still opens search.
+
+- **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
+- **↑/↓** recalls prompts. **PgUp/PgDn** scrolls. A reply received while the panel is closed marks the sidebar entry.
+- Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.
+- Only local group folding and theme changes are supported as actions. They apply immediately. The assistant cannot archive sessions, send keystrokes or execute arbitrary commands through the dashboard.
+- Each submission sends local group names, session titles, tools, statuses, the current theme and up to six recent exchanges including the current request through OpenCode to Z.AI GLM-5.3. Terminal contents are excluded. The dashboard keeps up to 40 exchanges in a private per-profile JSON file in its data directory. OpenCode may keep its own run history.
+
 ### Search & Filter
 
 | Key | Action |
