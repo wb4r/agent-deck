@@ -458,6 +458,17 @@ func (c *csiuReader) Read(p []byte) (int, error) {
 		tmp := make([]byte, len(p))
 		n, err := c.src.Read(tmp)
 		processed := c.consume(tmp[:n], err == io.EOF)
+		// A single terminal read can contain Enter followed by Escape.
+		// Resolve a trailing ESC before returning the preceding keys, or
+		// tuiInput waits for another keystroke before it can be delivered.
+		if err == nil && len(c.inBuf) == 1 && c.inBuf[0] == 0x1b && c.pollFn != nil {
+			if !c.pollFn(50 * time.Millisecond) {
+				processed = append(processed, 0x1b)
+				c.inBuf = c.inBuf[:0]
+			} else if len(processed) == 0 {
+				continue // read the remainder of a split escape sequence
+			}
+		}
 		if len(processed) > 0 {
 			// Bytes held from an earlier chunk can make processed longer than
 			// p. Bubble Tea decodes each Read on its own, so cutting a mouse
@@ -478,16 +489,6 @@ func (c *csiuReader) Read(p []byte) (int, error) {
 			return 0, err
 		}
 
-		// Flush lone ESC after 50ms poll timeout (ncurses ESCDELAY convention).
-		if len(c.inBuf) == 1 && c.inBuf[0] == 0x1b && c.pollFn != nil {
-			if !c.pollFn(50 * time.Millisecond) {
-				p[0] = c.inBuf[0]
-				c.inBuf = c.inBuf[:0]
-				return 1, nil
-			}
-			// More bytes incoming — loop to bundle them with the ESC.
-			continue
-		}
 		// A held escape string: wait for the rest of its window, then the
 		// loop releases it unless a terminator arrived. A yielding reader
 		// returns instead; tuiInput asks heldDue before polling again.

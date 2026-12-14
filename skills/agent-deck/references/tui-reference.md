@@ -175,15 +175,18 @@ its own mouse capture regardless.
 
 ### Deck Assistant
 
-Press **\** on the dashboard for a floating chat over the live dashboard, or click **Deck Assistant** above the groups for the expanded view. From a focused terminal, return to the dashboard with **Ctrl+Q** first. **/** still opens search.
+Press `\` on the dashboard for a floating chat over the live dashboard, or click **Deck Assistant** above the groups for the expanded view. From a focused terminal, return to the dashboard with **Ctrl+Q** first. **/** still opens search.
 
 - Shaded rows show your messages. A pink marker identifies replies and an animated indicator shows when Deck is working.
 - **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
 - **↑/↓** recalls prompts. **PgUp/PgDn** scrolls. A reply received while the panel is closed marks the sidebar entry.
 - Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.
 - **Alt+H** on a dashboard group hides or restores it without stopping sessions. **Alt+I** reveals or conceals hidden groups. The assistant also understands “hide Design” and “show Design”.
-- Talk normally or combine changes in one message, such as “Delete Old and hide Design”. Clear requests apply immediately, including archive and delete. Esc closes chat without cancelling work. Archive stops sessions and hides groups. **^** opens archived sessions and **Shift+U** restores a session. Reveal its group with **Alt+I**. Delete stops sessions and removes their Deck entries and groups. Provider transcripts and project files remain. Work proceeds one session at a time and can stop partway if an operation fails.
-- **Ctrl+P** in chat switches between GLM 5.3 via OpenCode and Haiku 5.5 via Claude Code. The selection persists. Each submission sends local group names, visibility, session titles, tools, statuses, the current theme and up to six recent exchanges including the current request to the selected provider. Switching models shares recent context with that provider. Terminal contents are excluded. The dashboard keeps up to 40 exchanges in a private per-profile JSON file in its data directory. OpenCode may keep its own run history.
+- Combine changes in one message, such as “Delete the Old group and hide Design”. Decker reports the outcome once. If you press **Esc** after sending, the work continues while the dashboard is running.
+- Try “Delete chat A-2 and chat A” or “Archive the chat called Review in Design”. Individual chat actions keep the group and its other sessions. If titles repeat, include the group name.
+- Archive stops each session and keeps its Deck record. Archiving a whole group also hides it. Press **^** to view archived sessions and **Shift+U** to restore one. Reveal hidden groups with **Alt+I**.
+- Delete stops the selected sessions and removes their Deck records. Deleting a whole group also removes the group. Project files and provider transcripts remain. Changes run immediately, one session at a time, and can stop partway if an operation fails.
+- **Ctrl+P** switches between GLM 5.3 via OpenCode and Haiku 5.5 via Claude Code. The selection persists. Simple commands naming individual chats can run locally. For other requests the selected provider receives the current message separately from up to five previous exchanges, along with local group names, visibility, session titles, tools, statuses and the current theme. Switching models shares recent context with that provider. Terminal contents are excluded. The dashboard keeps up to 40 exchanges in a private per-profile JSON file in its data directory. OpenCode may keep its own run history.
 
 ### Search & Filter
 

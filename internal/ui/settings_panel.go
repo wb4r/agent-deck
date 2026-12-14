@@ -1047,7 +1047,16 @@ func (s *SettingsPanel) View() string {
 		content.WriteString(warningStyle.Render(" (restart required)"))
 	}
 	content.WriteString("\n")
-	themeRow := fmt.Sprintf("← %s →  %d/%d  %s", themeNames[s.selectedTheme], s.selectedTheme+1, len(themeNames), themeSwatches())
+	// Show adjacent choices when they fit. Keep the active preset and
+	// swatches visible even on a narrow terminal.
+	n := len(themeNames)
+	current := lipgloss.NewStyle().Foreground(ColorAccent).Bold(true).Render(themeNames[s.selectedTheme])
+	choices := fmt.Sprintf("← %s  %s  %s →", dimStyle.Render(themeNames[(s.selectedTheme+n-1)%n]), current, dimStyle.Render(themeNames[(s.selectedTheme+1)%n]))
+	swatches := fmt.Sprintf("  %d/%d  %s", s.selectedTheme+1, n, themeSwatches())
+	if lipgloss.Width(choices+swatches) > dialogWidth-6 {
+		choices = "← " + current + " →"
+	}
+	themeRow := choices + swatches
 	if s.cursor == int(SettingTheme) {
 		themeRow = highlightStyle.Render(themeRow)
 	}

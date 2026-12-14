@@ -885,3 +885,29 @@ func TestRestoreLegacyKeyboardExtendedKeysOff(t *testing.T) {
 		t.Errorf("extended-keys=off restore wrote %q, want %q", off.String(), want)
 	}
 }
+
+func TestCSIuReaderEnterAndEscapeSameRead(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		ready      bool
+		next, want string
+	}{{"dismiss", false, "x", "\r\x1b"}, {"split arrow", true, "[A", "\r"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newCSIuReader(&chunkedReader{chunks: [][]byte{[]byte("\r\x1b"), []byte(tc.next)}})
+			r.pollFn = func(time.Duration) bool { return tc.ready }
+			buf := make([]byte, 32)
+			n, err := r.Read(buf)
+			if err != nil || string(buf[:n]) != tc.want {
+				t.Fatalf("first read %q, %v; want %q", buf[:n], err, tc.want)
+			}
+			want := tc.next
+			if tc.ready {
+				want = "\x1b" + want
+			}
+			n, err = r.Read(buf)
+			if err != nil || string(buf[:n]) != want {
+				t.Fatalf("second read %q, %v; want %q", buf[:n], err, want)
+			}
+		})
+	}
+}
