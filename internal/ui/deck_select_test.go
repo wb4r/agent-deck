@@ -57,14 +57,14 @@ func TestDeckScreenshotLookup(t *testing.T) {
 		`{"actions":[{"action":"list_open_claude"}]}`,
 		`The image shows "what chats can you see open outside this decker for claude? i want to import some here". I can't see Claude or Codex.`,
 	} {
-		if !routeDeckAnswer(parseDeckAnswer(response), true, lookup).(deckResult).listed {
+		if !routeDeckAnswer(parseDeckAnswer(response), true, lookup, nil).(deckResult).listed {
 			t.Errorf("lookup missed %q", response)
 		}
 	}
-	if r := routeDeckAnswer(parseDeckAnswer(`{"action":"delete","sessions":["Demo"]}`), true, lookup).(deckResult); r.Action != "" || len(r.Actions) != 0 {
+	if r := routeDeckAnswer(parseDeckAnswer(`{"action":"delete","sessions":["Demo"]}`), true, lookup, nil).(deckResult); r.Action != "" || len(r.Actions) != 0 {
 		t.Fatal("image executed changes")
 	}
-	if r := routeDeckAnswer(deckResult{Reply: "A landscape"}, true, lookup).(deckResult); r.Reply != "A landscape" {
+	if r := routeDeckAnswer(deckResult{Reply: "A landscape"}, true, lookup, nil).(deckResult); r.Reply != "A landscape" {
 		t.Fatal("unrelated image changed")
 	}
 }

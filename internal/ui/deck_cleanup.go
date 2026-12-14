@@ -198,9 +198,9 @@ func (p deckPlan) matchesSnapshot(snapshot []deckGroup) bool {
 		groups[g.Path] = true
 		for _, i := range g.Sessions {
 			if len(p.Paths) == 0 {
-				ids[i.id] = i.Title
+				ids[i.ID] = i.Title
 			} else if slices.Contains(p.Paths, g.Path) && !(p.Action == "archive" && i.Archived) {
-				ids[i.id] = g.Path + " / " + i.Title
+				ids[i.ID] = g.Path + " / " + i.Title
 			}
 		}
 	}
@@ -431,5 +431,5 @@ func (h *Home) deckCleaned(m deckCleanupDone) tea.Cmd {
 	} else {
 		b.reply, cmd = h.applyDeckBatch(b)
 	}
-	return tea.Batch(cmd, h.finishDeck(deckResult{Reply: strings.TrimSpace(b.reply)}), h.startWatcherReload())
+	return tea.Batch(cmd, h.finishDeck(deckResult{Reply: strings.TrimSpace(b.reply)}))
 }

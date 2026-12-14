@@ -26,7 +26,7 @@ type deckChatMatch struct {
 }
 
 var (
-	deckImportVerb        = regexp.MustCompile(`(?i)^(?:(?:decker[, ]+|please |can you |could you |would you |are you able to )+)?(bring|import|pull|move|copy|add|resume) +(.+)$`)
+	deckImportVerb        = regexp.MustCompile(`(?i)^(?:(?:decker[, ]+|please |can you |could you |would you |are you able to )+)?(bring|import|pull|copy|add|resume) +(.+)$`)
 	deckImportTarget      = regexp.MustCompile(`(?i)^(?:(?:the|a|my|an|existing|saved) +)*(?:(claude(?: code)?|codex) +)?(?:(chats?|conversations?|sessions?)\b *(?:(?:called|named|known as|titled) +)?)?(.*)$`)
 	deckImportDestination = regexp.MustCompile(`(?i) +(?:over )?(?:here|(?:in|into|to|on) +(?:the +)?(?:agent[ -]?)?deck(?:er)?)(?: +please)?[.!?]*$`)
 	deckImportExample     = regexp.MustCompile(`(?i)\b(?:for example[, ]+)?(?:there(?:'s| is) +)?(?:a |an |my )?((?:(?:claude(?: code)?|codex) +)?(?:chat|session|conversation) +.+?)(?: +or something similar|[.?]|$)`)

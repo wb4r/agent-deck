@@ -25,6 +25,7 @@ var (
 	openChat       = regexp.MustCompile(`(?i)\b(chats?|sessions?|conversations?|windows?|terminals?|claude)\b`)
 	numberedImport = regexp.MustCompile(`(?i)^(?:please |can you |could you )*(?:import|bring|copy|pull|add)(?: in)?(?: the)?(?: chats?| sessions?)? (?:numbers? )?([#0-9]+(?:(?: *, *| +and +| +| *& *)#?[0-9]+)*)(?: here| into deck| into decker)?(?: please)?[.!?]*$`)
 	numberToken    = regexp.MustCompile(`[0-9]+`)
+	bareNumbers    = regexp.MustCompile(`(?i)^(?:(?:number|no\.?|#) *)?([0-9]+(?:(?: *, *| +and +| +| *& *)#?[0-9]+)*)(?: please)?[.!]?$`)
 )
 
 func wantsOpenClaude(q string) bool {
@@ -131,7 +132,7 @@ func listDeckClaude(storage *session.Storage) tea.Cmd {
 	}
 }
 
-func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd) tea.Msg {
+func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd, importer func([]int) deckResult) tea.Msg {
 	if r.Action == "list_open_claude" || len(r.Actions) == 1 && r.Actions[0].Action == "list_open_claude" {
 		return lookup()
 	}
@@ -147,31 +148,45 @@ func routeDeckAnswer(r deckResult, imageOnly bool, lookup tea.Cmd) tea.Msg {
 			return deckResult{Reply: "Type the change you want me to make."}
 		}
 	}
+	// Imports start local processes, so they run here, off the UI thread.
+	if r.Action != "" && r.Action != "answer" {
+		r = deckResult{Actions: []deckResult{r}}
+	}
+	kept := r.Actions[:0:0]
+	for _, a := range r.Actions {
+		switch a.Action {
+		case "import":
+			kept = append(kept, deckResult{Action: "answer", Reply: importer(a.Numbers).Reply})
+		case "list_open_claude":
+			kept = append(kept, deckResult{Action: "answer", Reply: "Ask “which Claude chats are open?” to see the list."})
+		default:
+			kept = append(kept, a)
+		}
+	}
+	r.Actions = kept
 	return r
 }
 
-func (h *Home) deckDiscovery(q string) tea.Cmd {
-	storage := h.storage
-	if wantsOpenClaude(q) {
-		return listDeckClaude(storage)
-	}
-	parts := numberedImport.FindStringSubmatch(q)
-	if parts == nil || len(h.deck.openChats) == 0 {
-		return nil
-	}
-	list := h.deck.openChats
-	return func() tea.Msg {
+// deckImporter copies entries of the last numbered list into Imported.
+func (h *Home) deckImporter() func([]int) deckResult {
+	list, storage := h.deck.openChats, h.storage
+	return func(numbers []int) deckResult {
+		if len(list) == 0 {
+			return deckResult{Reply: "There’s no numbered list yet. Ask which Claude chats are open."}
+		}
 		var selected []deckChatMatch
 		used := map[int]bool{}
-		for _, n := range numberToken.FindAllString(parts[1], -1) {
-			i, err := strconv.Atoi(n)
-			if err != nil || i < 1 || i > len(list) {
-				return deckResult{Reply: "That number isn’t on the last list. Nothing imported."}
+		for _, i := range numbers {
+			if i < 1 || i > len(list) {
+				return deckResult{Reply: fmt.Sprintf("%d isn’t on the last list. Nothing imported.", i)}
 			}
 			if !used[i] {
 				selected = append(selected, list[i-1])
 				used[i] = true
 			}
+		}
+		if len(selected) == 0 {
+			return deckResult{Reply: "Which numbers should I import?"}
 		}
 		var replies []string
 		for _, m := range selected {
@@ -184,4 +199,29 @@ func (h *Home) deckDiscovery(q string) tea.Cmd {
 		}
 		return deckResult{Reply: strings.Join(replies, "\n")}
 	}
+}
+
+func (h *Home) deckDiscovery(q string) tea.Cmd {
+	storage := h.storage
+	if wantsOpenClaude(q) {
+		return listDeckClaude(storage)
+	}
+	parts := numberedImport.FindStringSubmatch(q)
+	if parts == nil && h.deck.listedLast {
+		// A bare "2" or "1 and 3" right after the list picks from it.
+		parts = bareNumbers.FindStringSubmatch(q)
+	}
+	if parts == nil || len(h.deck.openChats) == 0 {
+		return nil
+	}
+	var numbers []int
+	for _, n := range numberToken.FindAllString(parts[1], -1) {
+		i, err := strconv.Atoi(n)
+		if err != nil {
+			i = -1
+		}
+		numbers = append(numbers, i)
+	}
+	importer := h.deckImporter()
+	return func() tea.Msg { return importer(numbers) }
 }
