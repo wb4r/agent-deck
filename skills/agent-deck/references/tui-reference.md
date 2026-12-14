@@ -179,7 +179,9 @@ Press `\` on the dashboard for a floating chat over the live dashboard, or click
 
 - Shaded rows show your messages. A pink marker identifies replies and an animated indicator shows when Deck is working.
 - **Enter** sends a question. **Alt+Enter** or **Ctrl+T** switches size. **Esc** returns to the dashboard while a pending request continues.
-- **↑/↓** recalls prompts. **PgUp/PgDn** scrolls. A reply received while the panel is closed marks the sidebar entry.
+- Scroll with the mouse wheel, **↑/↓** or **PgUp/PgDn**. **Ctrl+Home/End** jumps to the oldest or newest line. **Alt+↑/↓** recalls prompts. A reply received while the panel is closed marks the sidebar entry.
+- **Ctrl+V** attaches a clipboard image. **Ctrl+X** removes the last attachment. **Enter** sends the images to the selected provider. Image support depends on the model.
+- Try “Bring my Claude chat Design Notes here” to open a separate copy of a saved local Claude or Codex conversation under **Imported**. Both copies use the same project files. The original terminal stays open.
 - Try “Who is waiting?”, “Switch to Dracula”, “Expand all groups” or “Collapse all except Design”. Closing a group folds its display and leaves the sessions running.
 - **Alt+H** on a dashboard group hides or restores it without stopping sessions. **Alt+I** reveals or conceals hidden groups. The assistant also understands “hide Design” and “show Design”.
 - Combine changes in one message, such as “Delete the Old group and hide Design”. Decker reports the outcome once. If you press **Esc** after sending, the work continues while the dashboard is running.

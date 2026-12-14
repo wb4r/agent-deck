@@ -2348,6 +2348,8 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case deckPaste:
+		return h, h.deck.paste(msg)
 	case deckPulse:
 		if h.deck.busy && msg == h.deck.generation {
 			h.deck.frame = (h.deck.frame + 1) % 8
@@ -2432,6 +2434,15 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return h, h.fetchSelectedPreview()
 
 	case tea.MouseMsg:
+		if h.deck.open {
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				h.deck.scroll = min(h.deck.maxScroll, h.deck.scroll+3)
+			case tea.MouseButtonWheelDown:
+				h.deck.scroll = max(0, h.deck.scroll-3)
+			}
+			return h, nil
+		}
 		// The ask modal owns the screen: no click may attach a session or
 		// focus a pane while it is open.
 		if h.askDialog.IsVisible() {

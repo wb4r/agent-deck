@@ -514,3 +514,15 @@ func (t *bracketedPasteTracker) enabled() bool {
 	defer t.mu.Unlock()
 	return t.on
 }
+
+// ClipboardImageBytes reuses the bounded native clipboard readers for local chat.
+func ClipboardImageBytes() ([]byte, string, error) {
+	r := clipboardImage()
+	if r.tooLarge {
+		return nil, "", errors.New("clipboard image too large")
+	}
+	if r.timedOut {
+		return nil, "", errors.New("clipboard timed out")
+	}
+	return r.data, r.ext, nil
+}
