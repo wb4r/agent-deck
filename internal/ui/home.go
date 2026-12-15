@@ -5674,6 +5674,15 @@ func (h *Home) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return h, nil
 		}
 
+		// The status pills on the filter bar (All ● ◐ ○ ■ ✕) filter on click.
+		if msg.Y == filterBarRow {
+			if filter, ok := h.filterPillAt(msg.X); ok {
+				h.lastUserInputTime = time.Now()
+				return h, h.changeStatusFilter(filter)
+			}
+			return h, nil
+		}
+
 		// Check if click is in the session list panel
 		if h.getLayoutMode() == LayoutModeDual {
 			leftWidth := h.sessionsPaneWidth()
