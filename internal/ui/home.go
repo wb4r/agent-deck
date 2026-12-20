@@ -1210,6 +1210,7 @@ type Home struct {
 	// see scheduleInsertPreviewRefresh.
 	insertPreviewRefreshPending bool
 	embeddedRefreshPending      bool
+	claudeTitlesChecked         time.Time // last periodic Claude /rename check
 	embeddedFocusPolled         time.Time // last focus-request check from an embedded frame
 	// openInNewWindowSink is an optional override used by tests to capture
 	// Shift+Enter dispatches without spawning a real iTerm2 window. When
@@ -5030,6 +5031,8 @@ func (h *Home) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return h, tea.Batch(focusCmd, h.tick())
 		}
 
+		h.reconcileClaudeTitles()
+
 		// Keep the agents index current so the ⚙ marker and the preview
 		// card reflect live state without the panel being open. Internally
 		// rate-limited, and a no-op when nothing has been adopted.
@@ -8185,23 +8188,9 @@ func (h *Home) attachSession(inst *session.Instance) tea.Cmd {
 	// hook-driven sync only runs on the next turn boundary). Reconcile from the
 	// agent's current Claude session name here — before tmuxSess.Attach() emits
 	// the badge from DisplayName — so detach/reattach reliably refreshes it.
-	if session.IsClaudeCompatible(inst.Tool) {
-		sessionID := session.ReadHookSessionAnchor(inst.ID)
-		if sessionID == "" {
-			sessionID = inst.ClaudeSessionID
-		}
-		if newName, changed := inst.ReconcileTitleFromClaude(sessionID); changed {
-			// A sync-sourced title stays unlocked (TitleLocked is false here,
-			// since ReconcileTitleFromClaude only runs on unlocked sessions) so
-			// it keeps tracking Claude's session name across reloads.
-			h.pendingTitleChanges[inst.ID] = pendingTitle{title: newName, locked: inst.TitleLocked}
-			h.invalidatePreviewCache(inst.ID)
-			h.rebuildFlatItems()
-			h.saveInstances()
-			uiLog.Info("title_reconciled_on_attach",
-				slog.String("session_id", inst.ID),
-				slog.String("title", newName))
-		}
+	if h.reconcileClaudeTitle(inst) {
+		h.rebuildFlatItems()
+		h.saveInstances()
 	}
 
 	// Acknowledge on ATTACH (not detach) - but ONLY if session is waiting (yellow)
@@ -9670,4 +9659,55 @@ func (h *Home) openLocalNewSessionDialog() tea.Cmd {
 	// session") opens the same short form the user just learned (round 2).
 	h.newDialog.SetFirstSession(!h.hasAnySession() || h.hints.step != hintStepOff)
 	return nil
+}
+
+// reconcileClaudeTitle copies a Claude /rename into the session's title.
+// Claude fires no hook on /rename, so this runs on attach and, for live
+// sessions, every few seconds from the tick (reconcileClaudeTitles).
+func (h *Home) reconcileClaudeTitle(inst *session.Instance) bool {
+	if inst == nil || !session.IsClaudeCompatible(inst.Tool) {
+		return false
+	}
+	sessionID := session.ReadHookSessionAnchor(inst.ID)
+	if sessionID == "" {
+		sessionID = inst.ClaudeSessionID
+	}
+	newName, changed := inst.ReconcileTitleFromClaude(sessionID)
+	if !changed {
+		return false
+	}
+	// A sync-sourced title stays unlocked (TitleLocked is false here,
+	// since ReconcileTitleFromClaude only runs on unlocked sessions) so
+	// it keeps tracking Claude's session name across reloads.
+	h.pendingTitleChanges[inst.ID] = pendingTitle{title: newName, locked: inst.TitleLocked}
+	h.invalidatePreviewCache(inst.ID)
+	uiLog.Info("title_reconciled_from_claude",
+		slog.String("session_id", inst.ID),
+		slog.String("title", newName))
+	return true
+}
+
+// reconcileClaudeTitles picks up /rename in running Claude sessions, at most
+// every 5s.
+func (h *Home) reconcileClaudeTitles() {
+	if time.Since(h.claudeTitlesChecked) < 5*time.Second {
+		return
+	}
+	h.claudeTitlesChecked = time.Now()
+	h.instancesMu.RLock()
+	insts := append([]*session.Instance(nil), h.instances...)
+	h.instancesMu.RUnlock()
+	changed := false
+	for _, inst := range insts {
+		if inst.IsArchived() || inst.ClaudeSessionID == "" {
+			continue
+		}
+		if h.reconcileClaudeTitle(inst) {
+			changed = true
+		}
+	}
+	if changed {
+		h.rebuildFlatItems()
+		h.saveInstances()
+	}
 }
