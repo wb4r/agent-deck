@@ -198,9 +198,17 @@ const SkipUpdateCheckEnv = "AGENTDECK_SKIP_UPDATE_CHECK"
 // NudgeThreshold", so a single page is plenty.
 const recentReleasesLimit = 30
 
+// LocalBuild marks a locally built binary (a version with "+build" metadata,
+// e.g. 1.16.45+picker.25). It never checks for or installs releases, so an
+// update can never replace local work with an upstream build.
+var LocalBuild bool
+
 // isUpdateCheckSkipped reports whether AGENTDECK_SKIP_UPDATE_CHECK is set to
 // a truthy value.
 func isUpdateCheckSkipped() bool {
+	if LocalBuild {
+		return true
+	}
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(SkipUpdateCheckEnv))) {
 	case "", "0", "false", "no", "off":
 		return false

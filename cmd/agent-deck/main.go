@@ -489,6 +489,7 @@ func execSelfRestart(w io.Writer, settings session.TmuxSettings, exe string, han
 
 func main() {
 	processStart := time.Now() // tui.first_frame start (optiming); one clock read
+	update.LocalBuild = strings.Contains(Version, "+")
 	// #3412: before any goroutine starts, so os.Stderr is only reassigned
 	// while main is the only goroutine. A no-op off macOS.
 	prepareForkChildStderr(os.Stderr)

@@ -44,6 +44,9 @@ func autoUpdateSuppressed(env []string, underGoTest bool) string {
 	if underGoTest {
 		return "running under go test"
 	}
+	if LocalBuild {
+		return "local build"
+	}
 	for _, kv := range env {
 		key, value, _ := strings.Cut(kv, "=")
 		switch {
